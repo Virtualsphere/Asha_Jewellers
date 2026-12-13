@@ -1,4 +1,7 @@
 require('dotenv').config();
+// The shop is in India: dates and times the server records (sales, door alerts, reports) use India time,
+// whatever time zone the host machine is set to. Override with APP_TIMEZONE in .env.
+process.env.TZ=process.env.APP_TIMEZONE||'Asia/Kolkata';
 const express=require('express'),path=require('path'),db=require('./db');
 const app=express();
 app.set('trust proxy','loopback');
