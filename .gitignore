@@ -1,0 +1,18 @@
+# secrets / local settings
+.env
+*.env.local
+reader-bridge/gate-state.properties
+
+# dependencies and build output
+node_modules/
+reader-bridge/build/
+
+# client-supplied files and archives (not part of the source)
+*.zip
+Asha_Jewellers_RFID_Software_FINAL_V16_Tag_Reuse.html
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

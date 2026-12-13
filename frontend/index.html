@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asha Jewellers | RFID Inventory</title>
+<style>
+:root{--navy:#17243a;--gold:#b58a36;--bg:#f4f6f9;--line:#e3e8ef;--muted:#697586;--green:#16845b;--red:#c43d42}
+*{box-sizing:border-box}body{margin:0;font:14px Arial,sans-serif;background:var(--bg);color:#1d2939}
+header{background:var(--navy);color:white;padding:17px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:20px;margin:0}header small{color:#d5dce7}
+.wrap{max-width:1250px;margin:20px auto;padding:0 16px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+button,.btn{border:0;border-radius:8px;padding:10px 14px;background:var(--navy);color:white;cursor:pointer;font-weight:600}
+button:disabled{opacity:.55;cursor:not-allowed}
+button.secondary{background:#e8edf3;color:#26364c}button.gold{background:var(--gold)}button.danger{background:var(--red)}
+button.small{padding:6px 9px;font-size:12px}
+.tab.active{background:var(--gold)}
+.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px;box-shadow:0 2px 8px #182b4408}
+h2{font-size:17px;margin:0 0 14px}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+label{display:block;font-size:12px;color:var(--muted);font-weight:700;margin-bottom:5px}
+input,select{width:100%;padding:10px;border:1px solid #ccd5df;border-radius:7px;font-size:14px;background:white}
+input[readonly]{background:#f8fafc}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.stat{background:white;border:1px solid var(--line);border-radius:10px;padding:14px}.stat span{display:block;color:var(--muted);font-size:12px}.stat b{display:block;font-size:23px;margin-top:6px}
+.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:780px}th,td{padding:10px;border-bottom:1px solid var(--line);text-align:left;font-size:13px}th{background:#f8fafc;color:#475467}
+td.nowrap{white-space:nowrap}
+.hidden{display:none!important}.hint{font-size:12px;color:var(--muted);line-height:1.5}.status{padding:9px 12px;border-radius:8px;background:#eef7f2;color:var(--green);margin-top:10px}
+.status.error{background:#fff0ef;color:var(--red)}
+.scanrow{display:flex;gap:8px}.scanrow input{font-size:18px}.pill{display:inline-block;padding:4px 8px;border-radius:20px;background:#edf2f7;font-size:11px}
+header .pill.ok{background:#e8f7ef;color:var(--green)}header .pill.bad{background:#fff0ef;color:var(--red)}
+.ok-pill{background:#e8f7ef;color:#16845b}.bad-pill{background:#fff0ef;color:#c43d42}
+.bill{background:white;border:1px solid var(--line);border-radius:10px;margin-top:12px}
+.alarm{background:var(--red);color:white;border-radius:12px;padding:14px 18px;margin-bottom:16px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;animation:flash 1s steps(2,start) infinite}
+.alarm b{font-size:17px}.alarm button{background:white;color:var(--red)}
+@keyframes flash{to{background:#8f1d22}}
+.scanrow button.small{white-space:nowrap}
+.code{font-family:Consolas,monospace;font-size:12px;background:#f8fafc;border:1px solid var(--line);border-radius:6px;padding:6px 8px;word-break:break-all;display:inline-block}
+pre.code{white-space:pre-wrap;max-height:160px;overflow:auto;display:block;margin:6px 0 0}
+.chk{display:flex;align-items:center;gap:8px}.chk input{width:auto;margin:0}.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:900px){.two{grid-template-columns:1fr}}
+tr.alert td{background:#fff0ef}
+a.btn{text-decoration:none;display:inline-block}.btn.small{padding:6px 9px;font-size:12px}
+@media(max-width:800px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.stats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:480px){.grid{grid-template-columns:1fr}.wrap{padding:0 10px}.panel{padding:13px}}
+</style>
+</head>
+<body>
+<header><div><h1>ASHA JEWELLERS</h1><small>RFID Jewellery Inventory & Stock Audit</small></div><span><span id="bridgeState" class="pill" title="Asha Reader Bridge on this PC (USB / door reader)">Reader Bridge: checking…</span> <span id="dbState" class="pill">Connecting to MySQL…</span></span></header>
+<div class="wrap">
+<div id="gateBanner" class="alarm hidden"><div><b>⚠ SECURITY ALERT — unsold item at the door</b><div id="gateBannerText"></div></div><div class="actions" style="margin:0"><button id="gateBannerView">View</button><button id="gateBannerAck">Acknowledge all</button></div></div>
+<div class="tabs">
+<button class="tab active" data-tab="dashboard">Dashboard</button>
+<button class="tab secondary" data-tab="add">Add / Edit Stock</button>
+<button class="tab secondary" data-tab="audit">RFID Stock Audit</button>
+<button class="tab secondary" data-tab="sales">Sales</button>
+<button class="tab secondary" data-tab="calculator">Price Calculator</button>
+<button class="tab secondary" data-tab="rates">Gold Rates</button>
+<button class="tab secondary" data-tab="reports">Reports & Backup</button>
+<button class="tab secondary" data-tab="freetag">Free Tag</button>
+<button class="tab secondary" data-tab="gate">Security Gate</button>
+<button class="tab secondary" data-tab="users">Workers & Devices</button>
+</div>
+
+<section id="dashboard">
+<div class="stats">
+<div class="stat"><span>Items in stock</span><b id="sItems">0</b></div>
+<div class="stat"><span>Gold weight in stock (g)</span><b id="sWeight">0.000</b></div>
+<div class="stat"><span>Scanned in current audit</span><b id="sScanned">0</b></div>
+<div class="stat"><span>Missing in current audit</span><b id="sMissing">0</b></div>
+</div>
+<div class="panel"><h2>Inventory overview</h2><div id="overview" class="hint">No inventory added yet. Add items or import a CSV backup.</div></div>
+<div class="panel"><h2>Category-wise stock & sales</h2><div class="tablewrap"><table><thead><tr><th>Category</th><th>Total Items</th><th>Total PC</th><th>Sold Items</th><th>Sold PC</th><th>In Stock</th><th>Remaining PC</th><th>Total Wt. (g)</th><th>Sold Wt. (g)</th><th>Remaining Wt. (g)</th></tr></thead><tbody id="categorySummary"></tbody></table></div></div>
+<div class="panel"><h2>Recent stock</h2><div class="tablewrap"><table><thead><tr><th>RFID EPC / Tag ID</th><th>Item Code</th><th>Category</th><th>Purity</th><th>Gold Wt. (g)</th><th>Making Charges</th><th>Status</th></tr></thead><tbody id="recent"></tbody></table></div></div>
+</section>
+
+<section id="add" class="hidden">
+<div class="panel"><h2 id="formTitle">Add / Edit jewellery item</h2>
+<div class="grid">
+<div><label>RFID EPC / Tag ID *</label><div class="scanrow"><input id="epc" placeholder="Scan or type tag ID" autocomplete="off" list="freeTagList"><button class="secondary small usbRead" data-target="epc" title="Read the tag on the USB desk reader">Read (USB)</button></div><datalist id="freeTagList"></datalist></div>
+<div class="hint" style="grid-column:1/-1">Tag reuse: A sold RFID tag can be assigned to a new item. The tag cannot be reused while its previous item is still in stock. Tags rewritten in <b>Free Tag</b> are suggested in the EPC field (<span id="freeTagCount">0</span> ready to use).</div>
+<div><label>Item Code (optional)</label><input id="code" placeholder="Blank = auto-generate"></div>
+<div><label>Category</label><select id="category"><option>Ring</option><option>Chain</option><option>Necklace</option><option>Bangle</option><option>Bracelet</option><option>Earrings</option><option>Pendant</option><option>Mangalsutra</option><option>Coin</option><option>Other</option></select></div>
+<div><label>Purity</label><select id="purity"><option>22K</option><option>18K</option><option>14K</option><option>9K</option><option>24K</option><option>Silver</option><option>Other</option></select></div>
+<div><label>Gold Weight (grams)</label><input id="weight" type="number" min="0" step="0.001" placeholder="0.000"></div>
+<div><label>Making Charges</label><input id="making" placeholder="e.g. 12% or ₹850"></div>
+<div><label>PC (Pieces) – HUID के लिए</label><input id="pcs" type="number" min="1" step="1" value="1" placeholder="e.g. 1"><small class="hint">Sale Price Calculator में HUID quantity अपने-आप आएगी।</small></div>
+<div><label>Remarks</label><input id="remarks" placeholder="Optional"></div>
+</div><div class="actions"><button class="gold" id="saveItem">Save item</button><button class="secondary" id="clearForm">Clear</button></div><div id="formMsg" class="hint"></div>
+</div>
+<div class="panel"><h2>Find inventory item</h2><input id="searchStock" placeholder="Search RFID, item code, category or purity"><div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>RFID EPC</th><th>Item Code</th><th>Category</th><th>Purity</th><th>Weight</th><th>PC</th><th>Making</th><th>Status</th><th>Action</th></tr></thead><tbody id="stockRows"></tbody></table></div></div>
+</section>
+
+<section id="audit" class="hidden">
+<div class="panel"><h2>RFID stock audit</h2><p class="hint">Start an audit, then scan tags with the VS-72. If the reader is configured as Bluetooth keyboard/HID, scanned EPCs should appear in the field below. Press Enter after each tag, or use the Scan button. The scanned list is kept on this computer until you start a new audit.</p>
+<div class="actions"><button class="gold" id="startAudit">Start new audit</button><button class="secondary" id="finishAudit">Finish / calculate missing</button><button class="secondary" id="clearScans">Clear scanned tags</button><button class="secondary" id="saveAuditReport" title="Save this audit in Reports & Backup → Stock check reports">Save as report</button></div>
+<div id="auditState" class="status">No audit started.</div>
+<div style="margin-top:14px"><label>Scan RFID EPC / Tag ID</label><div class="scanrow"><input id="scanInput" autocomplete="off" placeholder="Click here, scan tag, press Enter"><button id="scanBtn">Scan</button></div></div>
+<div id="scannedItemDetail" class="status" style="margin-top:10px">Scan a registered tag to view its item details.</div>
+<div class="stats" style="margin-top:16px"><div class="stat"><span>Expected items</span><b id="aExpected">0</b></div><div class="stat"><span>Unique tags read</span><b id="aRead">0</b></div><div class="stat"><span>Missing</span><b id="aMiss">0</b></div><div class="stat"><span>Unknown / extra</span><b id="aExtra">0</b></div></div>
+<h2 style="margin-top:15px">Audit results</h2><div class="tablewrap"><table><thead><tr><th>RFID EPC</th><th>Item Code</th><th>Result</th><th>Category</th><th>Weight (g)</th></tr></thead><tbody id="auditRows"></tbody></table></div>
+</div></section>
+
+<section id="sales" class="hidden">
+<div class="panel">
+<h2>Sale entry by Item Code</h2>
+<p class="hint">Enter or scan the item code or RFID EPC to find the jewellery item. Only items currently in stock can be sold. The price is calculated with the saved gold rate and the item's purity, making charges and PC. For a custom price, use the Price Calculator tab.</p>
+<div class="grid">
+<div><label>Item Code / RFID EPC</label><div class="scanrow"><input id="saleCode" placeholder="Enter item code" autocomplete="off"><button class="secondary small usbRead" data-target="saleCode" data-enter="1" title="Read the tag on the USB desk reader">Read (USB)</button></div></div>
+<div><label>Bill Number</label><input id="saleBill" placeholder="Auto generated"></div>
+<div><label>Sale Date</label><input id="saleDate" type="date"></div>
+<div><label>Customer Name *</label><input id="saleCustomer" placeholder="Customer name"></div>
+<div><label>Mobile Number</label><input id="saleMobile" placeholder="Mobile number"></div>
+<div><label>Sale Weight (grams)</label><input id="saleWeight" type="number" min="0" step="0.001" placeholder="Blank = full weight"></div>
+<div><label>Additional Charge (₹)</label><input id="saleAdditionCharge" type="number" min="0" step="0.01" value="0" placeholder="0.00"></div>
+</div>
+<div class="actions"><button class="gold" id="findSaleItem">Find Item</button><button class="secondary" id="clearSaleForm">Clear</button><button id="confirmSale" disabled>Complete Sale</button><button id="printSaleBill" class="hidden">Print Bill</button></div>
+<div id="saleItemResult" class="status">Enter an item code and select Find Item.</div>
+</div>
+<div class="panel">
+<h2>Recent sales</h2>
+<div class="tablewrap"><table><thead><tr><th>Item Code</th><th>Bill No.</th><th>Sale Date</th><th>Customer</th><th>Mobile</th><th>Sale Weight (g)</th><th>Additional Charge (₹)</th><th>Total (₹)</th><th></th></tr></thead><tbody id="salesRows"></tbody></table></div>
+</div>
+</section>
+
+<section id="calculator" class="hidden">
+<div class="panel">
+<h2>Jewellery Price Calculator</h2>
+<p class="hint">The 24K gold rate per 10 grams comes from the Gold Rates tab. Select an inventory item by scanning its RFID EPC or entering its Item Code to fill weight, purity and making charges automatically. All values can also be entered manually.</p>
+<div class="grid">
+<div><label>RFID EPC / Item Code</label><div class="scanrow"><input id="calcLookup" placeholder="Scan or enter item code" autocomplete="off"><button class="secondary small usbRead" data-target="calcLookup" data-enter="1" title="Read the tag on the USB desk reader">Read (USB)</button></div></div>
+<div><label>Gold Rate (₹ / 10g)</label><input id="calcRate" readonly placeholder="Set in Gold Rates"></div>
+<div><label>Gold Weight (grams)</label><input id="calcWeight" class="calcInput" type="number" min="0" step="0.001" placeholder="0.000"></div>
+<div><label>Purity</label><select id="calcPurity" class="calcInput"><option value="24">24K</option><option value="22" selected>22K</option><option value="18">18K</option><option value="14">14K</option><option value="9">9K</option></select></div>
+<div><label>Making Charges (% or ₹)</label><input id="calcMaking" class="calcInput" placeholder="e.g. 12 or ₹850"></div>
+<div><label>GST (%)</label><input id="calcGst" class="calcInput" type="number" min="0" step="0.01" value="3"></div>
+<div><label>Quantity (Pieces)</label><input id="calcPieces" class="calcInput" type="number" min="1" step="1" value="1"></div>
+<div><label>HUID Charge (₹ / piece)</label><input id="calcHuid" class="calcInput" type="number" min="0" step="0.01" value="88.5"></div>
+<div><label>Additional Charge (₹)</label><input id="calcAdditional" class="calcInput" type="number" min="0" step="0.01" value="0" placeholder="0.00"></div>
+</div>
+<div class="actions"><button class="gold" id="calcFind">Fetch Item Details</button><button id="calculatePrice">Calculate Price</button><button class="secondary" id="calcClear">Clear</button></div>
+<div id="calcSalePanel" class="panel" style="margin-top:14px;background:#f8fafc">
+<h2>Sale this calculated item</h2>
+<p class="hint">Price calculate karne ke baad Sale button dabayein. Customer details bharne ke baad bill print kar sakte hain.</p>
+<div class="actions"><button class="gold" id="openCalcSale" disabled>Sale (calculate price first)</button></div>
+<div id="saleWorkflowHint" class="hint">Step 1: Fetch item details → Step 2: Calculate Price → Step 3: Sale → Step 4: Customer details → Step 5: Print Bill.</div>
+<div id="calcCustomerForm" class="hidden">
+<div class="grid" style="margin-top:12px">
+<div><label>Customer Name *</label><input id="calcCustomerName" placeholder="Customer name"></div>
+<div><label>Mobile Number</label><input id="calcCustomerPhone" placeholder="Mobile number"></div>
+<div><label>Bill Number</label><input id="calcBillNumber" placeholder="Auto generated"></div>
+<div><label>Sale Date</label><input id="calcSaleDate" type="date"></div>
+</div>
+<div class="actions"><button class="gold" id="saveCalcSale">Complete Sale</button><button class="secondary" id="cancelCalcSale">Cancel</button></div>
+</div>
+<div id="calcPrintArea" class="bill hidden"></div>
+<div class="actions hidden" id="calcPrintActions"><button id="printCalcBill">Print Bill</button></div>
+</div>
+<div id="calcItemInfo" class="hint" style="margin-top:10px">No item selected.</div>
+<div id="calcResult" class="status" style="margin-top:10px">Calculation will appear here.</div>
+</div>
+</section>
+
+<section id="rates" class="hidden">
+<div class="panel">
+<h2>Global Gold Rate Settings</h2>
+<p class="hint">Enter the current 24K rate per 10 grams once. 22K and 18K rates are calculated automatically using your factors. 14K and 9K use K/24 of the 24K rate.</p>
+<div class="grid">
+<div><label>24K Gold Rate (₹ / 10g)</label><input id="globalRate24" type="number" min="0" step="0.01" placeholder="Enter 24K rate"></div>
+<div><label>22K Factor (%)</label><input id="factor22" type="number" min="0" max="100" step="0.01" value="92"></div>
+<div><label>18K Factor (%)</label><input id="factor18" type="number" min="0" max="100" step="0.01" value="76"></div>
+<div><label>Calculated 22K Rate (₹ / 10g)</label><input id="displayRate22" readonly></div>
+<div><label>Calculated 18K Rate (₹ / 10g)</label><input id="displayRate18" readonly></div>
+<div><label>Default HUID Charge (₹ / piece)</label><input id="defaultHuid" type="number" min="0" step="0.01" value="88.5"></div>
+<div><label>Default GST (%)</label><input id="defaultGst" type="number" min="0" step="0.01" value="3"></div>
+</div>
+<div class="actions"><button class="gold" id="saveGlobalRates">Save Gold Rates</button></div>
+<div id="rateMsg" class="status">Rates are saved in the MySQL database and used by the Price Calculator and Sales.</div>
+</div>
+</section>
+
+<section id="reports" class="hidden">
+<div class="panel"><h2>Reports & data backup</h2><div class="actions"><button class="gold" id="exportCsv">Export Excel-compatible CSV</button><button class="secondary" id="exportSales">Export sales CSV</button><button class="secondary" id="exportAudit">Export audit CSV</button><label class="btn secondary" for="importFile">Import Excel-compatible CSV</label><input id="importFile" type="file" accept=".csv,text/csv" class="hidden"></div>
+<p class="hint">Records are stored in the MySQL database on the shop computer, not in this browser. Export the CSVs regularly as an extra backup; open them in Microsoft Excel.<br>
+Import CSV expects columns: epc,code,category,purity,weight,making,pcs,remarks (optional: status,saleWeight,soldAt,billNumber,customerName,additionCharge). CSV backups from the old V16 software are supported. Items with an EPC that already exists are overwritten. Sold items create a sale record; old V16 backups do not contain the sale amount, so those sales show no total.</p>
+<div id="reportSummary" class="hint"></div><div id="importResult" class="hidden"></div></div>
+<div class="panel"><h2>Stock check reports (mobile app & website)</h2>
+<p class="hint">Reports sent by workers from the mobile app, and audits saved with <b>Save as report</b> in RFID Stock Audit. Found = in stock and scanned · Missing = in stock but not scanned · Sold = a sold item's tag was scanned · Unknown = tag not registered.</p>
+<div class="grid"><div><label>From</label><input id="repFrom" type="date"></div><div><label>To</label><input id="repTo" type="date"></div><div><label>Source</label><select id="repSource"><option value="">All</option><option value="MOBILE">Mobile app</option><option value="WEBSITE">Website</option></select></div><div style="align-self:end"><button id="repSearch">Show reports</button></div></div>
+<div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>No.</th><th>Scanned at</th><th>Done by</th><th>Source / device</th><th>Expected</th><th>Scanned</th><th>Found</th><th>Missing</th><th>Sold</th><th>Unknown</th><th></th></tr></thead><tbody id="repRows"></tbody></table></div>
+<div id="repDetail" class="hidden" style="margin-top:14px"></div>
+</div>
+</section>
+
+<section id="freetag" class="hidden">
+<div class="panel"><h2>Free Tag — give a sold item's tag a new EPC</h2>
+<p class="hint">After an item is sold, take its RFID tag, write a new EPC to it here and use it on a new item. Needs the <b>Asha Reader Bridge</b> running on this PC with the UDR-105 desk reader on USB (see Workers & Devices). Put <b>only that one tag</b> on the reader.</p>
+<div class="grid">
+<div><label>Current EPC on the tag</label><div class="scanrow"><input id="ftOld" placeholder="Read the tag" autocomplete="off"><button class="secondary small" id="ftRead">Read (USB)</button></div></div>
+<div><label>New EPC</label><div class="scanrow"><input id="ftNew" placeholder="Generate or type hex" autocomplete="off"><button class="secondary small" id="ftGen">Generate</button></div></div>
+<div><label>Access password (only for locked tags)</label><input id="ftPwd" placeholder="8 hex characters, usually blank" autocomplete="off"></div>
+<div><label>Notes</label><input id="ftNotes" placeholder="Optional"></div>
+</div>
+<div class="actions"><button class="gold" id="ftWrite">Write new EPC to tag</button><button class="secondary" id="ftClear">Clear</button></div>
+<div id="ftStatus" class="status">Step 1: put the sold item's tag on the USB reader and click Read. Step 2: Generate a new EPC. Step 3: Write.</div>
+</div>
+<div class="panel"><h2>Freed tags</h2><p class="hint">FREE tags can be picked in Add / Edit Stock → RFID EPC. They become ASSIGNED once an item is saved with them.</p>
+<div class="tablewrap"><table><thead><tr><th>Written at</th><th>New EPC</th><th>Old EPC</th><th>Sold item</th><th>Status</th><th>Notes</th></tr></thead><tbody id="ftRows"></tbody></table></div></div>
+</section>
+
+<section id="gate" class="hidden">
+<div class="panel"><h2>Security gate — door reader</h2>
+<p class="hint">Works like the Virtualsphere inventory software: the website connects the door reader (IP address or COM port, reader in its normal mode — not HTTP auto mode), then <b>Start monitoring</b>. Every tag at the door is checked; an item still <b>IN STOCK</b> sounds the <b>reader's buzzer</b> and light, shows the red banner and plays the alarm on this website. Sold items and unknown tags pass quietly and are only logged. The Reader Bridge (<code>reader-bridge\run.bat</code>) must be running on the PC that the reader is connected to.</p>
+<div class="two">
+<div><b>Reader connection</b>
+<div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px">
+<div><label>Door</label><select id="gcDoor"></select></div>
+<div><label>Connection</label><select id="gcType"><option value="ip">Network (IP address)</option><option value="com">Serial (COM port)</option></select></div>
+<div><label id="gcAddrLabel">Reader IP address</label><input id="gcAddress" list="gcPorts" placeholder="e.g. 192.168.1.100"><datalist id="gcPorts"></datalist></div>
+<div><label>Antenna ports</label><select id="gcAntennas"><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option></select></div>
+<div><label>Read range</label><select id="gcPower"><option value="30">30 dBm · maximum (whole doorway)</option><option value="25">25 dBm · ~1 m</option><option value="20">20 dBm · ~30 cm</option><option value="15">15 dBm · ~10 cm</option><option value="10">10 dBm · a few cm</option></select></div>
+<div style="align-self:end"><button class="secondary" id="gcDetect">Detect COM ports</button></div>
+</div>
+<div class="actions"><button class="gold" id="gcConnect">Connect</button><button class="danger" id="gcDisconnect">Disconnect</button><button class="secondary" id="gcTest">Test alarm</button></div>
+<div id="gcState" class="status">Checking the Reader Bridge…</div>
+</div>
+<div><b>Alarm</b> <span class="hint">— what happens when an item leaves without being sold</span>
+<div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px">
+<div><label class="chk"><input type="checkbox" id="gaBuzzer" checked> Reader buzzer — output</label><select id="gaBuzzerGpo"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option><option>8</option></select></div>
+<div><label class="chk"><input type="checkbox" id="gaLight" checked> Light / beacon — output</label><select id="gaLightGpo"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></div>
+<div><label>Alarm length</label><select id="gaPulse"><option value="700">0.7 s</option><option value="1000">1 s</option><option value="2000">2 s</option><option value="3000">3 s</option><option value="5000">5 s</option></select></div>
+<div style="align-self:end"><button class="secondary" id="gateSound">Enable alarm sound</button></div>
+</div>
+<p class="hint">Gate readers are usually wired with the buzzer on output 5 and the light on output 4. "Alarm sound" is this website's own siren (keep the page open in a browser tab).</p>
+<div class="actions"><button class="gold" id="gmStart">Start monitoring</button><button class="secondary" id="gmStop">Stop monitoring</button></div>
+</div>
+</div>
+<div class="stats" style="grid-template-columns:repeat(5,1fr);margin:16px 0 0"><div class="stat"><span>Tag reads</span><b id="gtReads">0</b></div><div class="stat"><span>Tags checked</span><b id="gtChecked">0</b></div><div class="stat"><span>Alerts</span><b id="gtAlerts" style="color:var(--red)">0</b></div><div class="stat"><span>Sold (passed)</span><b id="gtSold">0</b></div><div class="stat"><span>Unknown tags</span><b id="gtUnknown">0</b></div></div>
+</div>
+<div class="panel"><h2>Door log</h2>
+<div class="actions" style="margin-top:0"><button class="secondary" id="gateAckAll">Acknowledge all alerts</button><button class="secondary" id="gateRefresh">Refresh</button></div>
+<div id="gateState" class="status">Loading…</div>
+<div class="grid" style="margin-top:12px"><div><label>Show</label><select id="gateFilter"><option value="">All events</option><option value="ALERT">Alerts only</option><option value="SOLD">Sold items</option><option value="UNKNOWN">Unknown tags</option></select></div><div><label>Export from</label><input id="gateFrom" type="date"></div><div><label>to</label><input id="gateTo" type="date"></div><div style="align-self:end"><button class="secondary" id="gateExcel">Download Excel</button></div></div>
+<div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>Time</th><th>Door</th><th>Result</th><th>RFID EPC</th><th>Item</th><th>Weight (g)</th><th>Acknowledged</th><th></th></tr></thead><tbody id="gateRows"></tbody></table></div>
+</div>
+<div class="panel"><h2>Doors</h2>
+<p class="hint">One entry per door with a reader. Choose the door above before you start monitoring. The repeat cooldown stops the same tag from being logged again while it stays near the door.</p>
+<div class="grid"><div><label>Door name</label><input id="grName" placeholder="e.g. Main door"></div><div><label>Repeat cooldown (seconds)</label><input id="grCooldown" type="number" min="0" max="3600" value="10"></div><div style="align-self:end"><button class="gold" id="grAdd">Add door</button></div></div>
+<div id="grList" style="margin-top:12px"></div>
+</div>
+</section>
+
+<section id="users" class="hidden">
+<div class="panel"><h2>Workers (mobile app logins)</h2>
+<p class="hint">Workers sign in to the mobile app with these accounts to look up products by EPC and send stock-check reports.</p>
+<div class="grid"><div><label>Username</label><input id="uName" placeholder="e.g. ravi" autocomplete="off"></div><div><label>Full name</label><input id="uFull"></div><div><label>Password (min 6)</label><input id="uPass" type="password" autocomplete="new-password"></div><div><label>Role</label><select id="uRole"><option value="WORKER">Worker</option><option value="ADMIN">Admin</option></select></div></div>
+<div class="actions"><button class="gold" id="uAdd">Add worker</button></div><div id="uMsg" class="hint"></div>
+<div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>Username</th><th>Full name</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody id="uRows"></tbody></table></div>
+</div>
+<div class="panel"><h2>Mobile app connection</h2><div id="mobileInfo" class="hint">Loading…</div></div>
+<div class="panel"><h2>Asha Reader Bridge (USB desk reader on this PC)</h2>
+<p class="hint">A small program (<code>reader-bridge\run.bat</code>) that lets this website use the UDR-105 USB reader (Read (USB) buttons, Free Tag) and, optionally, the door reader. Keep its window open. Only one program can use the USB reader at a time — close the UDR-105 app first.</p>
+<div class="grid"><div><label>Bridge address</label><input id="bridgeUrl" placeholder="http://127.0.0.1:8765"></div><div style="align-self:end"><button class="secondary" id="bridgeSave">Save & check</button></div><div style="align-self:end"><button class="secondary" id="bridgeTest">Test read (USB)</button></div></div>
+<pre id="bridgeInfo" class="code">Not checked yet.</pre>
+</div>
+</section>
+</div>
+<script src="app.js"></script>
+<script src="ext.js"></script>
+</body></html>
