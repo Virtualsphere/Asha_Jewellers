@@ -14,10 +14,10 @@ download each one as an Excel file.
 
 | | |
 |---|---|
-| Base URL | `http://<shop-PC-IP>:3000/api/mobile`. The website shows the exact address under **Workers & Devices → Mobile app connection**. |
+| Base URL | `http://169.58.105.116:5095/api/mobile` (live server). The website shows the address under **Workers & Devices → Mobile app connection**. |
 | Format | JSON in and out. Send `Content-Type: application/json`. |
 | Auth | `Authorization: Bearer <token>` on every call except `/login`. Tokens last 30 days. |
-| Network | The phone must be on the shop Wi-Fi, and Windows Firewall must allow port 3000 on the shop PC. |
+| Network | Plain HTTP. On Android 9+, allow cleartext traffic for this host with a network security config. |
 
 EPCs are hex strings. Upper or lower case and spaces or dashes are all accepted; the server returns
 them in upper case.
@@ -132,14 +132,13 @@ One report with its `items`. Workers can only open their own reports; admins can
 
 ## Example (curl)
 ```bash
-TOKEN=$(curl -s -X POST http://192.168.1.20:3000/api/mobile/login \
+TOKEN=$(curl -s -X POST http://169.58.105.116:5095/api/mobile/login \
   -H "Content-Type: application/json" -d '{"username":"ravi","password":"secret12"}' | jq -r .token)
-curl -s http://192.168.1.20:3000/api/mobile/items/E200001D880601720970C2AB -H "Authorization: Bearer $TOKEN"
-curl -s -X POST http://192.168.1.20:3000/api/mobile/reports -H "Authorization: Bearer $TOKEN" \
+curl -s http://169.58.105.116:5095/api/mobile/items/E200001D880601720970C2AB -H "Authorization: Bearer $TOKEN"
+curl -s -X POST http://169.58.105.116:5095/api/mobile/reports -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" -d '{"scanned_epcs":["E200001D880601720970C2AB"]}'
 ```
 
 ## Not part of this API
-The website's own endpoints (`/api/items`, `/api/sales`, `/api/users` and others) do not require
-sign-in. They are meant for the shop network only, so the mobile app should not use them. See the
-security note in the README.
+The website's own endpoints (`/api/items`, `/api/sales`, `/api/users` and others) need an admin
+website session (cookie). The mobile app should use only `/api/mobile`.
