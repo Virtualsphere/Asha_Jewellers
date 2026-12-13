@@ -88,8 +88,12 @@ The CSV and Excel exports are a convenience. For a complete backup, use
 `mysqldump -u root -p asha_jewellers_rfid > backup.sql`.
 
 ## Security notes
-- The **website and its API (`/api/*`, apart from `/api/mobile`) have no login.** They are meant for the shop LAN
-  only. Don't expose port 3000 to the internet.
+- **The website needs a sign-in.** On first start the server creates the admin account **admin / admin123**.
+  Change that password under Workers & Devices → Reset password. Only **Admin** accounts can sign in to the website.
+  Worker accounts are for the mobile app. The session is an HttpOnly cookie that lasts 30 days, or until Sign out.
+  After 10 wrong passwords from one IP address, sign-in is blocked for 15 minutes.
+- Every `/api/*` route needs that sign-in, apart from `/api/mobile` (its own tokens) and the door uploads from the
+  Reader Bridge, `/api/gate/<door key>/upload`.
 - `/api/mobile` uses worker accounts. Passwords are hashed with scrypt, and tokens are stored only as SHA-256
   hashes. Use HTTPS (for example a reverse proxy) if the app is used outside the shop Wi-Fi.
 - Each door has a random key that the bridge uses to report tags. Only the website and the bridge use it.

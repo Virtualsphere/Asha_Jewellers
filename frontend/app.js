@@ -17,11 +17,32 @@ const newBill=()=>'AJ-'+String(Date.now()).slice(-8);
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function setStatus(id,html,isError=false){const el=$(id);el.innerHTML=html;el.classList.toggle('error',isError)}
 async function api(url,method='GET',body){
- const r=await fetch('/api'+url,{method,headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
+ const r=await fetch('/api'+url,{method,headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),credentials:'same-origin'});
  let d={};try{d=await r.json()}catch{}
+ if(r.status===401)showLogin();
  if(!r.ok)throw Error(d.error||`Request failed (${r.status})`);
  return d;
 }
+// ---------- sign-in ----------
+function showLogin(msg){
+ $('loginScreen').classList.remove('hidden');
+ if(msg){$('loginMsg').textContent=msg;$('loginMsg').classList.remove('hidden')}
+ if(document.activeElement!==$('loginPass'))$('loginUser').focus();
+}
+$('loginForm').onsubmit=async e=>{
+ e.preventDefault();$('loginBtn').disabled=true;$('loginMsg').classList.add('hidden');
+ try{
+  const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('loginUser').value.trim(),password:$('loginPass').value})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw Error(d.error||`Sign-in failed (${r.status})`);
+  location.reload();
+ }catch(err){showLogin(err.message);$('loginPass').value='';$('loginPass').focus()}
+ finally{$('loginBtn').disabled=false}
+};
+$('logoutBtn').onclick=async()=>{try{await fetch('/api/auth/logout',{method:'POST'})}catch{}location.reload()};
+fetch('/api/auth/me').then(r=>r.ok?r.json():null).then(d=>{
+ if(!d)return;$('whoAmI').textContent='Signed in: '+d.user.username;$('whoAmI').classList.remove('hidden');
+}).catch(()=>{});
 // Making charges text: "12", "12%" = percent; "₹850", "Rs 850", "850/-" = fixed rupees; "12% + ₹850" = both.
 function parseMaking(text){
  const s=String(text??'').trim();let making_percent=0,making_fixed=0;

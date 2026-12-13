@@ -1,7 +1,9 @@
 require('dotenv').config();
 const express=require('express'),path=require('path'),db=require('./db');
 const app=express();
+app.set('trust proxy','loopback');
 app.use(express.json({limit:'10mb'}));
+require('./auth').mountWebAuth(app);        // website sign-in; every /api route below needs an admin (except mobile & door uploads)
 app.use(express.static(path.join(__dirname,'../../frontend')));
 
 // ---------- helpers ----------
@@ -239,3 +241,4 @@ app.use((e,q,s,nx)=>{
  s.status(status).json({error:status<500||process.env.NODE_ENV!=='production'?e.message:'Server error'});
 });
 app.listen(+(process.env.PORT||3000),()=>console.log('Asha RFID at http://localhost:'+(process.env.PORT||3000)));
+require('./auth').ensureDefaultAdmin().catch(e=>console.error('Could not check the admin account:',e.message));

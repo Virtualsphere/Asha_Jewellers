@@ -42,10 +42,15 @@ tr.alert td{background:#fff0ef}
 a.btn{text-decoration:none;display:inline-block}.btn.small{padding:6px 9px;font-size:12px}
 @media(max-width:800px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.stats{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:480px){.grid{grid-template-columns:1fr}.wrap{padding:0 10px}.panel{padding:13px}}
+#loginScreen{position:fixed;inset:0;z-index:1000;background:#f4f1ea;display:flex;align-items:center;justify-content:center;padding:16px}#loginScreen form{background:white;border:1px solid var(--line);border-radius:14px;padding:26px;width:100%;max-width:360px;box-shadow:0 10px 30px rgba(0,0,0,.08)}#loginScreen h1{font-size:20px;margin:0 0 4px}#loginScreen label{margin-top:12px}#loginScreen button{width:100%;margin-top:18px}
 </style>
 </head>
 <body>
-<header><div><h1>ASHA JEWELLERS</h1><small>RFID Jewellery Inventory & Stock Audit</small></div><span><span id="bridgeState" class="pill" title="Asha Reader Bridge on this PC (USB / door reader)">Reader Bridge: checking…</span> <span id="dbState" class="pill">Connecting to MySQL…</span></span></header>
+<div id="loginScreen" class="hidden"><form id="loginForm" autocomplete="on"><h1>ASHA JEWELLERS</h1><p class="hint" style="margin:0">RFID Jewellery Inventory — please sign in</p>
+<label for="loginUser">Username</label><input id="loginUser" name="username" autocomplete="username" required>
+<label for="loginPass">Password</label><input id="loginPass" name="password" type="password" autocomplete="current-password" required>
+<button class="gold" type="submit" id="loginBtn">Sign in</button><div id="loginMsg" class="status error hidden"></div></form></div>
+<header><div><h1>ASHA JEWELLERS</h1><small>RFID Jewellery Inventory & Stock Audit</small></div><span><span id="bridgeState" class="pill" title="Asha Reader Bridge on this PC (USB / door reader)">Reader Bridge: checking…</span> <span id="dbState" class="pill">Connecting to MySQL…</span> <span id="whoAmI" class="pill hidden"></span> <button class="secondary small" id="logoutBtn" type="button">Sign out</button></span></header>
 <div class="wrap">
 <div id="gateBanner" class="alarm hidden"><div><b>⚠ SECURITY ALERT — unsold item at the door</b><div id="gateBannerText"></div></div><div class="actions" style="margin:0"><button id="gateBannerView">View</button><button id="gateBannerAck">Acknowledge all</button></div></div>
 <div class="tabs">
@@ -250,10 +255,10 @@ Import CSV expects columns: epc,code,category,purity,weight,making,pcs,remarks (
 </section>
 
 <section id="users" class="hidden">
-<div class="panel"><h2>Workers (mobile app logins)</h2>
-<p class="hint">Workers sign in to the mobile app with these accounts to look up products by EPC and send stock-check reports.</p>
+<div class="panel"><h2>Users &amp; logins</h2>
+<p class="hint"><b>Admin</b> accounts sign in to this website (and may use the mobile app). <b>Worker</b> accounts sign in to the mobile app only, to look up products by EPC and send stock-check reports. Change the default <b>admin / admin123</b> password with "Reset password" below.</p>
 <div class="grid"><div><label>Username</label><input id="uName" placeholder="e.g. ravi" autocomplete="off"></div><div><label>Full name</label><input id="uFull"></div><div><label>Password (min 6)</label><input id="uPass" type="password" autocomplete="new-password"></div><div><label>Role</label><select id="uRole"><option value="WORKER">Worker</option><option value="ADMIN">Admin</option></select></div></div>
-<div class="actions"><button class="gold" id="uAdd">Add worker</button></div><div id="uMsg" class="hint"></div>
+<div class="actions"><button class="gold" id="uAdd">Add user</button></div><div id="uMsg" class="hint"></div>
 <div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>Username</th><th>Full name</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody id="uRows"></tbody></table></div>
 </div>
 <div class="panel"><h2>Mobile app connection</h2><div id="mobileInfo" class="hint">Loading…</div></div>
