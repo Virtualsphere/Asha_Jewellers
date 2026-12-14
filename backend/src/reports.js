@@ -8,7 +8,8 @@ const RESULT_LABEL={FOUND:'Found (in stock)',MISSING:'Missing',SOLD:'Sold item s
 const RESULT_FILL={FOUND:'FFE8F7EF',MISSING:'FFFDE2E1',SOLD:'FFFFF4DA',UNKNOWN:'FFEDF2F7'};
 
 // Compares scanned EPCs with the stock in the database and saves the report.
-async function createReport({source,userId=null,performedBy,deviceId,scannedAt,durationSeconds,notes,epcs}){
+// ignoreUnknown: tags that are not registered are dropped (not counted, not saved) - used for the mobile app.
+async function createReport({source,userId=null,performedBy,deviceId,scannedAt,durationSeconds,notes,epcs,ignoreUnknown=false}){
  if(!Array.isArray(epcs))throw httpError(400,'scanned_epcs must be a list of EPCs');
  if(epcs.length>20000)throw httpError(413,'Too many EPCs in one report (max 20000)');
  const scanned=[...new Set(epcs.map(normEpc).filter(Boolean))];
@@ -18,6 +19,7 @@ async function createReport({source,userId=null,performedBy,deviceId,scannedAt,d
  const rows=[];
  for(const epc of scanned){
   const x=inStock.get(epc)||sold.get(epc);
+  if(!x&&ignoreUnknown)continue;
   rows.push({epc,result:inStock.has(epc)?'FOUND':x?'SOLD':'UNKNOWN',item:x||null});
  }
  const seen=new Set(scanned);
@@ -25,7 +27,7 @@ async function createReport({source,userId=null,performedBy,deviceId,scannedAt,d
  const count=r=>rows.filter(x=>x.result===r).length;
  const header={source,user_id:userId,performed_by:clean(performedBy).slice(0,120)||'Unknown',device_id:clean(deviceId).slice(0,120)||null,
   scanned_at:parseDateTime(scannedAt),duration_seconds:has(durationSeconds)?Math.max(0,Math.round(num(durationSeconds))):null,
-  notes:clean(notes).slice(0,500)||null,expected_count:inStock.size,scanned_count:scanned.length,
+  notes:clean(notes).slice(0,500)||null,expected_count:inStock.size,scanned_count:rows.length-count('MISSING'),
   found_count:count('FOUND'),missing_count:count('MISSING'),sold_count:count('SOLD'),unknown_count:count('UNKNOWN')};
  const conn=await db.getConnection();
  try{

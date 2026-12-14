@@ -57,11 +57,11 @@ function mountMobile(app){
   s.json({count:items.length,generated_at:new Date().toISOString(),items:items.map(x=>mobileItem(x,null))});
  }));
 
- // Submit a finished stock check. The server works out found / missing / sold / unknown.
+ // Submit a finished stock check. The server works out found / missing / sold. Unregistered tags are ignored.
  r.post('/reports',route(async(q,s)=>{
   const b=q.body;
   const rep=await createReport({source:'MOBILE',userId:q.user.id,performedBy:q.user.full_name||q.user.username,
-   deviceId:b.device_id||q.user.token_device,scannedAt:b.scanned_at,durationSeconds:b.duration_seconds,notes:b.notes,epcs:b.scanned_epcs});
+   deviceId:b.device_id||q.user.token_device,scannedAt:b.scanned_at,durationSeconds:b.duration_seconds,notes:b.notes,epcs:b.scanned_epcs,ignoreUnknown:true});
   s.status(201).json(rep);
  }));
  r.get('/reports',route(async(q,s)=>s.json(await listReports({...q.query,user_id:q.user.id}))));
