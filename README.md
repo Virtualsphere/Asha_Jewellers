@@ -45,7 +45,7 @@ Price = gold value (24K rate × purity factor ÷ 10 × weight) + making (% of go
 
 | Reader | Job | How it connects |
 |---|---|---|
-| UDR-105 desk reader (USB) | Adding stock, sales, price lookup, **Free Tag** (writing EPCs) | Reader Bridge (USB-HID SDK). *Read (USB)* buttons on the website. A reader set to keyboard (HID wedge) mode still works for typing EPCs into fields, but cannot write tags. |
+| UDR-105 desk reader (USB) | Adding stock, sales, price lookup, **Free Tag** (writing EPCs) | Reader Bridge (USB-HID SDK). While a tag field is open, a tag placed on the reader is read automatically; its status is on **Workers & Devices**. A reader set to keyboard (HID wedge) mode still works for typing EPCs into fields, but cannot write tags. |
 | Door reader (network) | Security gate | Works on its own: buzzes on every tag and POSTs the tags to the website (HTTP auto mode). No PC or bridge needed. |
 | Handheld (mobile app) | Product lookup, stock checks | `/api/mobile` over the shop Wi-Fi |
 
@@ -74,6 +74,11 @@ Inventory desktop app and the UDR-105 app.
 - Settings are in `reader-bridge/bridge.properties`:
   - If the website is opened by a LAN address, add that address to `bridge.allowedOrigins`.
   - `usb.power` defaults to 5 dBm, so the reader only picks up the tag held on it.
+- **Automatic reading.** While Add / Edit Stock, Sales, Price Calculator, RFID Stock Audit (after *Start new audit*)
+  or Free Tag is open, the website asks the bridge for the tags on the reader about three times a second. A tag
+  newly placed on the reader goes into that page's tag field (and is looked up where the page does that). A tag
+  left on the reader is taken once; remove it and place it again to read it again. Fields that take one tag warn
+  when more than one tag is on the reader; the audit takes them all.
 - Free Tag writes the new EPC only to the tag that currently has the old EPC (an EPC filter), then reads the tag
   back to verify it.
 

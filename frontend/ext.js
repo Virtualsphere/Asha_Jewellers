@@ -13,12 +13,15 @@ const bridge={
   return d;
  }
 };
-async function checkBridgePill(){
- const el=$('bridgeState');
- try{const s=await bridge.call('/status');
-  el.textContent=(s.usb.connected?'Reader Bridge: USB reader ready':s.usb.attached?'Reader Bridge: USB reader found':'Reader Bridge: running, no USB reader');
-  el.className='pill '+(s.usb.attached||s.usb.connected?'ok':'');return s;
- }catch{el.textContent='Reader Bridge: offline';el.className='pill';return null}
+// USB reader status, shown on Workers & Devices.
+let usbState=null;
+async function checkUsbStatus(){
+ const el=$('usbStatus');
+ try{const s=await bridge.call('/status');usbState=s;
+  const ok=s.usb.connected||s.usb.attached;
+  setStatus('usbStatus',s.usb.connected?`<b>Connected</b> — ${esc(s.usb.name||'UDR-105')} is ready. Tags placed on it are read automatically.`:s.usb.attached?'<b>Connected</b> — the USB reader is plugged in and will be opened on the first read.':'<b>Not connected</b> — the Reader Bridge is running, but no UDR-105 reader is plugged in (or another program, such as the UDR-105 app, is using it).',!ok);
+  return s;
+ }catch{usbState=null;setStatus('usbStatus','<b>Not connected</b> — this page cannot reach the Reader Bridge. Start <code>reader-bridge\\run.bat</code> on this PC. If it is running, Chrome is blocking the website from reaching it: follow the Chrome setup steps (chrome://flags → "Insecure origins treated as secure").',true);return null}
 }
 async function readOneTag(){
  const r=await bridge.call('/usb/scan','POST',{ms:800});
@@ -26,14 +29,50 @@ async function readOneTag(){
  if(r.epcs.length>1)throw Error(`More than one tag on the reader (${r.epcs.join(', ')}). Keep only one tag on it.`);
  return r.epcs[0];
 }
-document.querySelectorAll('.usbRead').forEach(b=>b.onclick=async()=>{
- const target=$(b.dataset.target),label=b.textContent;b.disabled=true;b.textContent='Reading…';
+
+// ---------- automatic USB reading ----------
+// While a tab with a tag field is open, the reader is polled; a tag newly placed on it is put in the field.
+// A tag counts as removed only after it has been missing from two reads in a row, so it is not taken twice.
+const USB_TARGETS={
+ add:{field:'epc',single:true,after:()=>$('code').focus()},
+ sales:{field:'saleCode',single:true,enter:true},
+ calculator:{field:'calcLookup',single:true,enter:true},
+ freetag:{field:'ftOld',single:true,after:v=>describeOldTag(v).catch(e=>setStatus('ftStatus',esc(e.message),true))},
+ audit:{field:'scanInput',single:false,enter:true,ready:()=>audit.started&&!audit.finished}
+};
+const usbAuto={present:new Map(),paused:0,tab:null,
+ seen(epc){this.present.set(epc,0)},
+ note(field,html,bad){let n=$('usbNote_'+field);if(!n){n=document.createElement('div');n.id='usbNote_'+field;n.className='hint';$(field).closest('.scanrow').after(n)}n.innerHTML=html;n.style.color=bad?'var(--red)':''}
+};
+const activeTab=()=>Object.keys(USB_TARGETS).find(t=>!$(t).classList.contains('hidden'));
+function fillField(t,epc){
+ const f=$(t.field);f.value=epc;f.dispatchEvent(new Event('input'));
+ if(t.enter)f.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));
+ if(t.after)t.after(epc);
+}
+async function usbPoll(){
+ const tab=activeTab();
+ if(!tab||document.visibilityState!=='visible'||usbAuto.paused){setTimeout(usbPoll,600);return}
+ const t=USB_TARGETS[tab];let wait=250;
+ // a new tab takes the tag that is already on the reader
+ if(usbAuto.tab!==tab){usbAuto.tab=tab;usbAuto.present.clear()}
+ if(t.ready&&!t.ready()){usbAuto.present.clear();setTimeout(usbPoll,600);return}
  try{
-  target.value=await readOneTag();
-  target.dispatchEvent(new Event('input'));
-  if(b.dataset.enter)target.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));
- }catch(e){alert(e.message)}finally{b.disabled=false;b.textContent=label}
-});
+  const epcs=(await bridge.call('/usb/scan','POST',{ms:500})).epcs;
+  if(activeTab()===tab&&usbAuto.tab===tab&&!usbAuto.paused){
+   const fresh=epcs.filter(e=>!usbAuto.present.has(e));
+   for(const [e,miss] of usbAuto.present){if(epcs.includes(e))usbAuto.present.set(e,0);else if(miss>=1)usbAuto.present.delete(e);else usbAuto.present.set(e,miss+1)}
+   if(t.single&&epcs.length>1){if(fresh.length)usbAuto.note(t.field,`${epcs.length} tags are on the reader. Keep only one tag on it.`,true)}
+   else if(fresh.length){
+    fresh.forEach(e=>usbAuto.seen(e));
+    for(const e of fresh)fillField(t,e);
+    usbAuto.note(t.field,`Read from the USB reader: ${esc(fresh.join(', '))}`);
+   }
+  }
+ }catch{wait=3000} // bridge or reader not available: status is on Workers & Devices
+ setTimeout(usbPoll,wait);
+}
+usbPoll();
 
 // ---------- after every data load: free tags offered in Add / Edit Stock ----------
 window.afterLoad=async()=>{
@@ -89,16 +128,12 @@ async function describeOldTag(epc){
  else setStatus('ftStatus','This EPC is not in the system (new or blank tag). OK to write.');
  return true;
 }
-$('ftRead').onclick=async()=>{
- const b=$('ftRead');b.disabled=true;
- try{$('ftOld').value=await readOneTag();await describeOldTag($('ftOld').value)}catch(e){setStatus('ftStatus',esc(e.message),true)}finally{b.disabled=false}
-};
 $('ftOld').addEventListener('change',()=>{if($('ftOld').value.trim())describeOldTag($('ftOld').value.trim()).catch(e=>setStatus('ftStatus',esc(e.message),true))});
 $('ftGen').onclick=async()=>{try{$('ftNew').value=(await api('/tags/next-epc')).epc}catch(e){setStatus('ftStatus',esc(e.message),true)}};
 $('ftClear').onclick=()=>{['ftOld','ftNew','ftPwd','ftNotes'].forEach(id=>$(id).value='');setStatus('ftStatus','Step 1: put the sold item\'s tag on the USB reader and click Read. Step 2: Generate a new EPC. Step 3: Write.')};
 $('ftWrite').onclick=async()=>{
  const oldEpc=$('ftOld').value.trim(),newEpc=$('ftNew').value.trim(),pwd=$('ftPwd').value.trim();
- if(!oldEpc){setStatus('ftStatus','Read the tag first.',true);return}
+ if(!oldEpc){setStatus('ftStatus','Put the tag on the USB reader first.',true);return}
  if(!newEpc){setStatus('ftStatus','Generate or type the new EPC.',true);return}
  if(pwd&&!HEX8.test(pwd)){setStatus('ftStatus','Access password must be 8 hex characters (or blank).',true);return}
  const b=$('ftWrite');b.disabled=true;
@@ -106,13 +141,14 @@ $('ftWrite').onclick=async()=>{
   const chk=await api('/tags/check','POST',{old_epc:oldEpc,new_epc:newEpc});
   if(!confirm(`Write new EPC\n${chk.new_epc}\nto the tag that now reads\n${chk.old_epc}?`))return;
   setStatus('ftStatus','Writing… keep the tag still on the reader.');
-  const w=await bridge.call('/usb/write-epc','POST',{old_epc:chk.old_epc,new_epc:chk.new_epc,access_password:pwd||undefined});
+  usbAuto.paused++;let w;
+  try{w=await bridge.call('/usb/write-epc','POST',{old_epc:chk.old_epc,new_epc:chk.new_epc,access_password:pwd||undefined});usbAuto.seen(chk.new_epc)}finally{usbAuto.paused--}
   try{
    await api('/tags/rewrites','POST',{old_epc:chk.old_epc,new_epc:chk.new_epc,notes:$('ftNotes').value.trim()});
   }catch(e){
    setStatus('ftStatus',`The tag was written with <b>${esc(chk.new_epc)}</b>, but saving the record failed: ${esc(e.message)}. Note the new EPC; the tag can still be used in Add / Edit Stock.`,true);return;
   }
-  setStatus('ftStatus',`Done. The tag now has EPC <b>${esc(chk.new_epc)}</b>${w.verified?' (read back and verified)':' (written, but it was not read back — check with Read)'}. It is listed below as FREE and offered in Add / Edit Stock.`);
+  setStatus('ftStatus',`Done. The tag now has EPC <b>${esc(chk.new_epc)}</b>${w.verified?' (read back and verified)':' (written, but it was not read back)'}. It is listed below as FREE and offered in Add / Edit Stock.`);
   $('ftOld').value='';$('ftNew').value='';$('ftPwd').value='';$('ftNotes').value='';
   loadRewrites();load();
  }catch(e){setStatus('ftStatus',esc(e.message),true)}finally{b.disabled=false}
@@ -247,17 +283,16 @@ async function loadMobileInfo(){
 }
 $('bridgeUrl').value=bridge.url();
 async function showBridgeInfo(){
- try{const s=await bridge.call('/status');$('bridgeInfo').textContent=JSON.stringify(s,null,2)}catch(e){$('bridgeInfo').textContent=e.message}
- checkBridgePill();
+ const s=await checkUsbStatus();$('bridgeInfo').textContent=s?JSON.stringify(s,null,2):'Reader Bridge not reachable.';
 }
 $('bridgeSave').onclick=()=>{localStorage.setItem('asha_bridge_url',$('bridgeUrl').value.trim()||'http://127.0.0.1:8765');showBridgeInfo()};
-$('bridgeTest').onclick=async()=>{try{$('bridgeInfo').textContent='Tag read: '+await readOneTag()}catch(e){$('bridgeInfo').textContent=e.message}};
+$('bridgeTest').onclick=async()=>{usbAuto.paused++;try{$('bridgeInfo').textContent='Tag read: '+await readOneTag()}catch(e){$('bridgeInfo').textContent=e.message}finally{usbAuto.paused--}};
 
 // ---------- tab hooks ----------
 window.onTabShown=name=>{
  if(name==='reports')loadReports();
- if(name==='freetag'){loadRewrites();checkBridgePill()}
+ if(name==='freetag')loadRewrites();
  if(name==='gate'){refreshGateEvents();loadGateReaders()}
  if(name==='users'){loadUsers();loadMobileInfo();showBridgeInfo()}
 };
-checkBridgePill();setInterval(checkBridgePill,20000);
+setInterval(()=>{if(!$('users').classList.contains('hidden'))checkUsbStatus()},5000);
