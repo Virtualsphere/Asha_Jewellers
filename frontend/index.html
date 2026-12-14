@@ -50,7 +50,7 @@ a.btn{text-decoration:none;display:inline-block}.btn.small{padding:6px 9px;font-
 <label for="loginUser">Username</label><input id="loginUser" name="username" autocomplete="username" required>
 <label for="loginPass">Password</label><input id="loginPass" name="password" type="password" autocomplete="current-password" required>
 <button class="gold" type="submit" id="loginBtn">Sign in</button><div id="loginMsg" class="status error hidden"></div></form></div>
-<header><div><h1>ASHA JEWELLERS</h1><small>RFID Jewellery Inventory & Stock Audit</small></div><span><span id="bridgeState" class="pill" title="Asha Reader Bridge on this PC (USB / door reader)">Reader Bridge: checking…</span> <span id="dbState" class="pill">Connecting to MySQL…</span> <span id="whoAmI" class="pill hidden"></span> <button class="secondary small" id="logoutBtn" type="button">Sign out</button></span></header>
+<header><div><h1>ASHA JEWELLERS</h1><small>RFID Jewellery Inventory & Stock Audit</small></div><span><span id="bridgeState" class="pill" title="Asha Reader Bridge on this PC (UDR-105 USB reader)">Reader Bridge: checking…</span> <span id="dbState" class="pill">Connecting to MySQL…</span> <span id="whoAmI" class="pill hidden"></span> <button class="secondary small" id="logoutBtn" type="button">Sign out</button></span></header>
 <div class="wrap">
 <div id="gateBanner" class="alarm hidden"><div><b>⚠ SECURITY ALERT — unsold item at the door</b><div id="gateBannerText"></div></div><div class="actions" style="margin:0"><button id="gateBannerView">View</button><button id="gateBannerAck">Acknowledge all</button></div></div>
 <div class="tabs">
@@ -214,32 +214,14 @@ Import CSV expects columns: epc,code,category,purity,weight,making,pcs,remarks (
 
 <section id="gate" class="hidden">
 <div class="panel"><h2>Security gate — door reader</h2>
-<p class="hint">Works like the Virtualsphere inventory software: the website connects the door reader (IP address or COM port, reader in its normal mode — not HTTP auto mode), then <b>Start monitoring</b>. Every tag at the door is checked; an item still <b>IN STOCK</b> sounds the <b>reader's buzzer</b> and light, shows the red banner and plays the alarm on this website. Sold items and unknown tags pass quietly and are only logged. The Reader Bridge (<code>reader-bridge\run.bat</code>) must be running on the PC that the reader is connected to.</p>
-<div class="two">
-<div><b>Reader connection</b>
-<div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px">
-<div><label>Door</label><select id="gcDoor"></select></div>
-<div><label>Connection</label><select id="gcType"><option value="ip">Network (IP address)</option><option value="com">Serial (COM port)</option></select></div>
-<div><label id="gcAddrLabel">Reader IP address</label><input id="gcAddress" list="gcPorts" placeholder="e.g. 192.168.1.100"><datalist id="gcPorts"></datalist></div>
-<div><label>Antenna ports</label><select id="gcAntennas"><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option></select></div>
-<div><label>Read range</label><select id="gcPower"><option value="30">30 dBm · maximum (whole doorway)</option><option value="25">25 dBm · ~1 m</option><option value="20">20 dBm · ~30 cm</option><option value="15">15 dBm · ~10 cm</option><option value="10">10 dBm · a few cm</option></select></div>
-<div style="align-self:end"><button class="secondary" id="gcDetect">Detect COM ports</button></div>
-</div>
-<div class="actions"><button class="gold" id="gcConnect">Connect</button><button class="danger" id="gcDisconnect">Disconnect</button><button class="secondary" id="gcTest">Test alarm</button></div>
-<div id="gcState" class="status">Checking the Reader Bridge…</div>
-</div>
-<div><b>Alarm</b> <span class="hint">— what happens when an item leaves without being sold</span>
-<div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px">
-<div><label class="chk"><input type="checkbox" id="gaBuzzer" checked> Reader buzzer — output</label><select id="gaBuzzerGpo"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option><option>8</option></select></div>
-<div><label class="chk"><input type="checkbox" id="gaLight" checked> Light / beacon — output</label><select id="gaLightGpo"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></div>
-<div><label>Alarm length</label><select id="gaPulse"><option value="700">0.7 s</option><option value="1000">1 s</option><option value="2000">2 s</option><option value="3000">3 s</option><option value="5000">5 s</option></select></div>
-<div style="align-self:end"><button class="secondary" id="gateSound">Enable alarm sound</button></div>
-</div>
-<p class="hint">Gate readers are usually wired with the buzzer on output 5 and the light on output 4. "Alarm sound" is this website's own siren (keep the page open in a browser tab).</p>
-<div class="actions"><button class="gold" id="gmStart">Start monitoring</button><button class="secondary" id="gmStop">Stop monitoring</button></div>
-</div>
-</div>
-<div class="stats" style="grid-template-columns:repeat(5,1fr);margin:16px 0 0"><div class="stat"><span>Tag reads</span><b id="gtReads">0</b></div><div class="stat"><span>Tags checked</span><b id="gtChecked">0</b></div><div class="stat"><span>Alerts</span><b id="gtAlerts" style="color:var(--red)">0</b></div><div class="stat"><span>Sold (passed)</span><b id="gtSold">0</b></div><div class="stat"><span>Unknown tags</span><b id="gtUnknown">0</b></div></div>
+<p class="hint">The door reader works on its own: it <b>sounds its buzzer for every tag it reads</b> (tags are removed from items when they are sold, so a tag at the door means an item is leaving with its tag on). The reader also sends each tag to this website over <b>HTTP</b>, so every alarm is logged here with the item it belongs to. No PC or Reader Bridge is needed for the door.</p>
+<ul class="hint" style="margin:8px 0 0 18px;padding:0">
+<li><b>ALERT — NOT SOLD</b>: the item is still in stock. It is leaving without a sale; red banner and alarm sound on this website.</li>
+<li><b>SOLD — TAG NOT REMOVED</b>: the item was sold but its tag was left on. The buzzer was a false alarm; remove tags at the time of sale.</li>
+<li><b>UNKNOWN TAG</b>: a tag that is not in the stock list.</li>
+</ul>
+<div class="grid" style="margin-top:12px"><div style="align-self:end"><button class="secondary" id="gateSound">Enable alarm sound</button></div></div>
+<p class="hint">"Alarm sound" is this website's own siren for ALERTs (keep the page open in a browser tab).</p>
 </div>
 <div class="panel"><h2>Door log</h2>
 <div class="actions" style="margin-top:0"><button class="secondary" id="gateAckAll">Acknowledge all alerts</button><button class="secondary" id="gateRefresh">Refresh</button></div>
@@ -247,8 +229,8 @@ Import CSV expects columns: epc,code,category,purity,weight,making,pcs,remarks (
 <div class="grid" style="margin-top:12px"><div><label>Show</label><select id="gateFilter"><option value="">All events</option><option value="ALERT">Alerts only</option><option value="SOLD">Sold items</option><option value="UNKNOWN">Unknown tags</option></select></div><div><label>Export from</label><input id="gateFrom" type="date"></div><div><label>to</label><input id="gateTo" type="date"></div><div style="align-self:end"><button class="secondary" id="gateExcel">Download Excel</button></div></div>
 <div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>Time</th><th>Door</th><th>Result</th><th>RFID EPC</th><th>Item</th><th>Weight (g)</th><th>Acknowledged</th><th></th></tr></thead><tbody id="gateRows"></tbody></table></div>
 </div>
-<div class="panel"><h2>Doors</h2>
-<p class="hint">One entry per door with a reader. Choose the door above before you start monitoring. The repeat cooldown stops the same tag from being logged again while it stays near the door.</p>
+<div class="panel"><h2>Doors &amp; reader setup</h2>
+<p class="hint">Add one door per reader. Each door has its own <b>HTTP upload address</b>: enter it in the door reader's settings (reader configuration tool → work mode <b>Auto / active</b>, upload <b>HTTP POST</b>, JSON), and set the reader to sound its buzzer when it reads a tag. The reader must be on a network with internet access. The repeat cooldown stops the same tag from being logged again while it stays near the door.</p>
 <div class="grid"><div><label>Door name</label><input id="grName" placeholder="e.g. Main door"></div><div><label>Repeat cooldown (seconds)</label><input id="grCooldown" type="number" min="0" max="3600" value="10"></div><div style="align-self:end"><button class="gold" id="grAdd">Add door</button></div></div>
 <div id="grList" style="margin-top:12px"></div>
 </div>
@@ -263,7 +245,7 @@ Import CSV expects columns: epc,code,category,purity,weight,making,pcs,remarks (
 </div>
 <div class="panel"><h2>Mobile app connection</h2><div id="mobileInfo" class="hint">Loading…</div></div>
 <div class="panel"><h2>Asha Reader Bridge (USB desk reader on this PC)</h2>
-<p class="hint">A small program (<code>reader-bridge\run.bat</code>) that lets this website use the UDR-105 USB reader (Read (USB) buttons, Free Tag) and, optionally, the door reader. Keep its window open. Only one program can use the USB reader at a time — close the UDR-105 app first.</p>
+<p class="hint">A small program (<code>reader-bridge\run.bat</code>) that lets this website use the UDR-105 USB reader (Read (USB) buttons, Free Tag). The door reader does not need it. Keep its window open. Only one program can use the USB reader at a time — close the UDR-105 app first.</p>
 <div class="grid"><div><label>Bridge address</label><input id="bridgeUrl" placeholder="http://127.0.0.1:8765"></div><div style="align-self:end"><button class="secondary" id="bridgeSave">Save & check</button></div><div style="align-self:end"><button class="secondary" id="bridgeTest">Test read (USB)</button></div></div>
 <pre id="bridgeInfo" class="code">Not checked yet.</pre>
 </div>

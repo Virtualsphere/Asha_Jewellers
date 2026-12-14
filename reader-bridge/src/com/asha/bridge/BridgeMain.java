@@ -19,17 +19,13 @@ import com.sun.net.httpserver.HttpServer;
  * readers, which a browser cannot reach directly (vendor Java SDKs over USB-HID / COM / IP).
  *
  * <pre>
- * GET  /status                       bridge, USB reader and gate state
+ * GET  /status                       bridge and USB reader state
  * POST /usb/connect | /usb/disconnect
  * POST /usb/scan        {"ms":800}                         -> {"epcs":[...]}
  * POST /usb/write-epc   {"old_epc","new_epc","access_password"?} -> {"ok":true,"verified":true}
- * GET  /gate/ports                                        -> {"ports":["COM3",...]}
- * POST /gate/connect    {"address","antennas","power"}   door reader over IP / COM
- * POST /gate/disconnect
- * POST /gate/start      {"door_key","door_name", alarm settings} | /gate/stop
- * POST /gate/settings   {"buzzer_on","buzzer_gpo","light_on","light_gpo","pulse_ms"}
- * POST /gate/test-alarm
  * </pre>
+ *
+ * The door security reader does not use the bridge: it sends its tags to the website itself over HTTP.
  *
  * Listens on 127.0.0.1 only; browsers are let in only from bridge.allowedOrigins.
  */
@@ -38,13 +34,11 @@ public final class BridgeMain {
 	static final String VERSION = "1.0.0";
 
 	private final Config cfg;
-	private final GateMonitor gate;
 	private final Object usbLock = new Object();
 	private volatile UsbDeskReader usb;
 
 	private BridgeMain(Config cfg) {
 		this.cfg = cfg;
-		this.gate = new GateMonitor(cfg);
 	}
 
 	public static void main(String[] args) throws IOException {
@@ -55,10 +49,8 @@ public final class BridgeMain {
 		server.setExecutor(Executors.newFixedThreadPool(4));
 		server.start();
 		log("Asha Reader Bridge " + VERSION + " listening on http://" + cfg.bindHost + ":" + cfg.port);
-		log("Website origins allowed: " + cfg.allowedOrigins + " - server: " + cfg.serverUrl);
-		bridge.gate.resumeSaved();
+		log("Website origins allowed: " + cfg.allowedOrigins);
 		Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-			bridge.gate.shutdown();
 			UsbDeskReader r = bridge.usb;
 			if (r != null) {
 				r.disconnect();
@@ -86,14 +78,6 @@ public final class BridgeMain {
 				case "POST /usb/disconnect" -> usbDisconnect();
 				case "POST /usb/scan" -> usbScan(body);
 				case "POST /usb/write-epc" -> usbWriteEpc(body);
-				case "GET /gate/ports" -> Map.of("ports", gate.ports());
-				case "GET /gate/status" -> gate.status();
-				case "POST /gate/connect" -> gate.connect(body);
-				case "POST /gate/disconnect" -> gate.disconnect();
-				case "POST /gate/start" -> gate.start(body);
-				case "POST /gate/stop" -> gate.stop();
-				case "POST /gate/settings" -> gate.settings(body);
-				case "POST /gate/test-alarm" -> gate.testAlarm(body);
 				default -> throw new NotFound(route);
 			};
 			send(ex, 200, result, origin);
@@ -196,9 +180,7 @@ public final class BridgeMain {
 		Map<String, Object> m = new LinkedHashMap<>();
 		m.put("bridge", "Asha Reader Bridge");
 		m.put("version", VERSION);
-		m.put("server", cfg.serverUrl);
 		m.put("usb", usbState);
-		m.put("gate", gate.status());
 		return m;
 	}
 

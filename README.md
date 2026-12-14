@@ -6,7 +6,7 @@ Frontend: HTML/CSS/JavaScript | Backend: Node.js + Express | Database: MySQL 8 |
 backend/        Node.js server (website + API), port 3000
 frontend/       the website (index.html, app.js, ext.js)
 database/       schema.sql (fresh install), migrate_v2.sql / migrate_v3.sql (upgrades)
-reader-bridge/  Asha Reader Bridge: lets the website use the USB desk reader and the door reader
+reader-bridge/  Asha Reader Bridge: lets the website use the UDR-105 USB desk reader
 docs/           MOBILE_API.md (API for the mobile app)
 ```
 
@@ -19,7 +19,7 @@ docs/           MOBILE_API.md (API for the mobile app)
 3. Copy `backend/.env.example` to `backend/.env` and enter your MySQL credentials.
 4. In `backend/`, run `npm install`, then `npm start`.
 5. Open http://localhost:3000.
-6. Optional, for the USB reader, Free Tag and the door buzzer: run `reader-bridge\run.bat`
+6. Optional, for the USB reader and Free Tag: run `reader-bridge\run.bat`
    (see *Reader Bridge* below).
 
 ## Features
@@ -29,10 +29,10 @@ docs/           MOBILE_API.md (API for the mobile app)
 - **Free Tag.** Gives a sold item's RFID tag a new EPC so it can be put on a new item. Read the tag on the USB
   reader, generate a new EPC, then write. The server blocks freeing a tag that is still on an in-stock item, and
   blocks EPCs that are already in use. Freed tags are listed, and Add / Edit Stock suggests them.
-- **Security Gate.** A door reader reports the tags passing through. An item that is still **in stock** raises an
-  alert: a red banner and siren on every page of the website, and, through the Reader Bridge, the reader's buzzer
-  and light. Sold items and unknown tags are only logged. Alerts are acknowledged on the website, and the history
-  can be downloaded as Excel.
+- **Security Gate.** Tags are removed from items when they are sold, so the door reader sounds its own buzzer for
+  every tag it reads. It also sends each tag to the website over HTTP. An item that is still **in stock** is an
+  alert: a red banner and siren on every page of the website. A sold item whose tag was left on, and unknown tags,
+  are logged. Alerts are acknowledged on the website, and the history can be downloaded as Excel.
 - **Mobile app API** (`/api/mobile`). Workers sign in, look up products by EPC and send stock-check reports.
   The shop sees those reports under **Reports & Backup → Stock check reports**, with an Excel download for each.
   See [docs/MOBILE_API.md](docs/MOBILE_API.md).
@@ -46,28 +46,28 @@ Price = gold value (24K rate × purity factor ÷ 10 × weight) + making (% of go
 | Reader | Job | How it connects |
 |---|---|---|
 | UDR-105 desk reader (USB) | Adding stock, sales, price lookup, **Free Tag** (writing EPCs) | Reader Bridge (USB-HID SDK). *Read (USB)* buttons on the website. A reader set to keyboard (HID wedge) mode still works for typing EPCs into fields, but cannot write tags. |
-| Door reader (IP / COM) | Security gate | Reader Bridge, connected from the website's **Security Gate** tab (reader in its normal mode, not HTTP auto mode). |
+| Door reader (network) | Security gate | Works on its own: buzzes on every tag and POSTs the tags to the website (HTTP auto mode). No PC or bridge needed. |
 | Handheld (mobile app) | Product lookup, stock checks | `/api/mobile` over the shop Wi-Fi |
 
 ### Door reader (security gate)
-Works the same way as the Virtualsphere Inventory desktop app's Security Gate:
-1. Keep the door reader in its normal (passive) mode. If it was set to Auto Mode, use *Revert to passive* in the
-   RFID Reader Manager. A reader in auto mode cannot be connected to.
-2. Start the Reader Bridge on the PC wired or networked to the reader.
-3. On the website, open **Security Gate**. Choose the door, choose Network (IP address) or Serial (COM port; use
-   *Detect COM ports*), the antenna ports and the read range, then click **Connect**.
-4. Choose the alarm outputs (buzzer on output 5 and light on output 4 on standard gate boards) and click **Test alarm**.
-5. Click **Start monitoring**. Every tag is checked with the server. An item still in stock pulses the reader's
-   buzzer and light, and shows the red banner and siren on the website. Sold items and unknown tags are only logged.
+1. On the website, open **Security Gate → Doors & reader setup**, add a door (e.g. "Main door") and copy its
+   **HTTP upload address**, `http://<server>/api/gate/<door key>/upload`.
+2. In the reader's configuration tool (RFID Reader Manager), set:
+   - work mode **Auto / active**, upload over **HTTP POST** with JSON, to that address;
+   - the **buzzer** (and light, if wired) to sound whenever a tag is read;
+   - an IP address, gateway and DNS on a network that can reach the server.
+3. Pass a tagged item through the door. The buzzer sounds, and the door's *Last upload received* shows what the
+   reader sent. The server finds EPCs under the keys `epc`, `epcs`, `epcId`, `tagId` and similar, anywhere in JSON
+   or plain text. If it reports 0 tags, change the reader's tag JSON format.
 
-The bridge saves these settings in `reader-bridge/gate-state.properties`. If monitoring was on when the bridge
-stopped (for example a PC restart), it reconnects and resumes on its own, and it retries every 5 s if the reader
-drops off the network or cable. Monitoring runs in the bridge, so the reader's buzzer still works when no browser is
-open. The website's siren needs the page open.
+The website then logs each tag: **ALERT — NOT SOLD** (still in stock: banner and siren on the website),
+**SOLD — TAG NOT REMOVED** (the buzzer was a false alarm), or **UNKNOWN TAG**. The reader's buzzer works even when
+the website or internet is down; only the log and website alarm need the server. *Simulate tag* on each door
+sends a test tag without the reader. *New address* changes the door key if the old address has leaked.
 
 ### Reader Bridge
 `reader-bridge/` is a small Java service on the shop PC, listening on `http://127.0.0.1:8765`. It is needed because
-a browser cannot reach the vendor SDKs (USB-HID, COM, TCP). It reuses the reader code of the Virtualsphere
+a browser cannot reach the reader's USB-HID SDK. The door reader does not use it. It reuses the reader code of the Virtualsphere
 Inventory desktop app and the UDR-105 app.
 - To build, run `reader-bridge\build.bat`. To start it, run `reader-bridge\run.bat` and keep its window open.
   Close the UDR-105 app first, because only one program can use the USB reader at a time.
@@ -92,11 +92,11 @@ The CSV and Excel exports are a convenience. For a complete backup, use
   Change that password under Workers & Devices → Reset password. Only **Admin** accounts can sign in to the website.
   Worker accounts are for the mobile app. The session is an HttpOnly cookie that lasts 30 days, or until Sign out.
   After 10 wrong passwords from one IP address, sign-in is blocked for 15 minutes.
-- Every `/api/*` route needs that sign-in, apart from `/api/mobile` (its own tokens) and the door uploads from the
-  Reader Bridge, `/api/gate/<door key>/upload`.
+- Every `/api/*` route needs that sign-in, apart from `/api/mobile` (its own tokens) and the door reader's uploads,
+  `/api/gate/<door key>/upload`.
 - `/api/mobile` uses worker accounts. Passwords are hashed with scrypt, and tokens are stored only as SHA-256
   hashes. Use HTTPS (for example a reverse proxy) if the app is used outside the shop Wi-Fi.
-- Each door has a random key that the bridge uses to report tags. Only the website and the bridge use it.
+- Each door has a random key in its upload address; only the reader needs it. Use *New address* to change it.
 - `npm audit` reports advisories in libraries that `exceljs` uses for *reading* spreadsheets. This server only
   *writes* Excel files.
 

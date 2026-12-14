@@ -1,8 +1,9 @@
-// Door security gate. The door reader is connected from the website (Security Gate tab) through the
-// Reader Bridge on the shop PC, over IP or COM — the same way as the Virtualsphere inventory app.
-// The bridge reads continuously and POSTs { "epcs": [...] } to /api/gate/<door key>/upload; when the
-// reply says "alarm": true it pulses the reader's buzzer / light outputs.
-// A tag whose item is still IN STOCK is an ALERT (it is leaving without being sold).
+// Door security gate. The door reader sounds its own buzzer for every tag it reads (tags are taken off
+// items when they are sold) and, in its HTTP auto mode, POSTs the tags to /api/gate/<door key>/upload.
+// No PC or Reader Bridge is involved. Each tag is logged against the stock list:
+//   ALERT   - the item is still IN STOCK: it is leaving without being sold (website banner + siren);
+//   SOLD    - the item was sold but its tag was not removed (the buzzer was a false alarm);
+//   UNKNOWN - not a tag of ours.
 const crypto=require('crypto');
 const express=require('express');
 const db=require('./db');

@@ -5,8 +5,7 @@ import java.util.function.Consumer;
 
 /**
  * One connected RFID reader, whatever its SDK (adapted from the Virtualsphere Inventory desktop app).
- * {@link UsbDeskReader}: UDR-105 desk reader over USB. {@link NetworkReader}: UHF reader on COM / IP
- * (the door reader). Calls block.
+ * {@link UsbDeskReader}: UDR-105 desk reader over USB. Calls block.
  */
 public interface TagReader {
 

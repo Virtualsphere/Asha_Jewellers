@@ -16,7 +16,7 @@ const bridge={
 async function checkBridgePill(){
  const el=$('bridgeState');
  try{const s=await bridge.call('/status');
-  el.textContent=(s.usb.connected?'Reader Bridge: USB reader ready':s.usb.attached?'Reader Bridge: USB reader found':'Reader Bridge: running, no USB reader')+(s.gate&&s.gate.monitoring?(s.gate.connected?' · door watched':' · DOOR READER OFFLINE'):'');
+  el.textContent=(s.usb.connected?'Reader Bridge: USB reader ready':s.usb.attached?'Reader Bridge: USB reader found':'Reader Bridge: running, no USB reader');
   el.className='pill '+(s.usb.attached||s.usb.connected?'ok':'');return s;
  }catch{el.textContent='Reader Bridge: offline';el.className='pill';return null}
 }
@@ -169,7 +169,7 @@ async function ackAll(){try{await api('/gate/events/ack-all','POST',{by:'Website
 $('gateBannerAck').onclick=ackAll;$('gateAckAll').onclick=ackAll;
 $('gateBannerView').onclick=()=>showTab('gate');
 window.ackGate=async id=>{try{await api(`/gate/events/${id}/ack`,'POST',{by:'Website'});refreshGateEvents();pollGate()}catch(e){alert(e.message)}};
-const GATE_PILL={ALERT:['ALERT — NOT SOLD','bad-pill'],SOLD:['SOLD — OK','ok-pill'],UNKNOWN:['UNKNOWN TAG','']};
+const GATE_PILL={ALERT:['ALERT — NOT SOLD','bad-pill'],SOLD:['SOLD — TAG NOT REMOVED',''],UNKNOWN:['UNKNOWN TAG','']};
 async function refreshGateEvents(){
  try{
   const f=$('gateFilter').value,r=await api('/gate/events?limit=200'+(f?'&result='+f:''));
@@ -177,25 +177,34 @@ async function refreshGateEvents(){
   $('gateRows').innerHTML=r.events.map(e=>{const [t,c]=GATE_PILL[e.result];return `<tr class="${e.result==='ALERT'&&!e.acknowledged_at?'alert':''}"><td>${esc(e.created_at)}</td><td>${esc(e.reader_name||'—')}</td><td><span class="pill ${c}">${t}</span></td><td>${esc(e.epc)}</td><td>${esc(e.item_code||'—')}${e.category?' · '+esc(e.category):''}</td><td>${e.weight_g==null?'—':g3(e.weight_g)}</td><td>${e.acknowledged_at?esc(e.acknowledged_at)+' · '+esc(e.acknowledged_by||''):'—'}</td><td>${e.result==='ALERT'&&!e.acknowledged_at?`<button class="small" onclick="ackGate(${e.id})">Acknowledge</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="8">No door events yet.</td></tr>';
  }catch(e){setStatus('gateState',esc(e.message),true)}
 }
-$('gateFilter').onchange=refreshGateEvents;$('gateRefresh').onclick=()=>{refreshGateEvents();loadGateReaders();bridgeGateStatus()};
+$('gateFilter').onchange=refreshGateEvents;$('gateRefresh').onclick=()=>{refreshGateEvents();loadGateReaders()};
 $('gateFrom').value=today();$('gateTo').value=today();
 $('gateExcel').onclick=()=>{location.href=`/api/gate/events/excel?from=${$('gateFrom').value}&to=${$('gateTo').value}`};
 
 let sysInfo=null;
 async function getSysInfo(){if(!sysInfo)sysInfo=await api('/system/info');return sysInfo}
-// ----- doors (one per door reader; the key links the bridge's checks to the door) -----
+// ----- doors (one per door reader; the door reader POSTs its tags to the door's upload address) -----
+const gateUploadUrl=g=>`${location.origin}/api/gate/${g.reader_key}/upload`;
 async function loadGateReaders(){
  try{
   const list=await api('/gate/readers');
   window._gates=list;
-  $('grList').innerHTML=list.map(g=>`<div class="panel" style="background:#f8fafc;margin-bottom:10px">
-<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>${esc(g.name)}</b> ${g.active?'<span class="pill ok-pill">ON</span>':'<span class="pill bad-pill">OFF</span>'} <span class="hint">· repeat cooldown ${g.cooldown_seconds} s · last tag ${esc(g.last_seen_at||'never')}</span></div>
-<div class="actions" style="margin:0"><button class="secondary small" onclick="simulateGate(${g.id})">Simulate tag</button><button class="secondary small" onclick="toggleGate(${g.id})">${g.active?'Switch off':'Switch on'}</button><button class="danger small" onclick="deleteGate(${g.id})">Delete</button></div></div></div>`).join('')||'<p class="hint">No doors yet. One called "Main door" is added when you first start monitoring.</p>';
-  const sel=$('gcDoor'),keep=sel.value||(gateBridge&&gateBridge.door_key)||'';
-  sel.innerHTML=list.filter(g=>g.active).map(g=>`<option value="${esc(g.reader_key)}">${esc(g.name)}</option>`).join('')||'<option value="">Main door (added on start)</option>';
-  if(keep&&[...sel.options].some(o=>o.value===keep))sel.value=keep;
+  $('grList').innerHTML=list.map(g=>{const u=g.last_upload;return `<div class="panel" style="background:#f8fafc;margin-bottom:10px">
+<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>${esc(g.name)}</b> ${g.active?'<span class="pill ok-pill">ON</span>':'<span class="pill bad-pill">OFF</span>'} <span class="hint">· repeat cooldown ${g.cooldown_seconds} s · last data from reader ${esc(g.last_seen_at||'never')}</span></div>
+<div class="actions" style="margin:0"><button class="secondary small" onclick="simulateGate(${g.id})">Simulate tag</button><button class="secondary small" onclick="toggleGate(${g.id})">${g.active?'Switch off':'Switch on'}</button><button class="secondary small" onclick="newGateKey(${g.id})">New address</button><button class="danger small" onclick="deleteGate(${g.id})">Delete</button></div></div>
+<div style="margin-top:8px"><label>HTTP upload address — enter this in the door reader</label><div style="display:flex;gap:8px;flex-wrap:wrap"><span class="code" style="word-break:break-all">${esc(gateUploadUrl(g))}</span><button class="secondary small" onclick="copyGateUrl(${g.id})">Copy</button></div></div>
+${u?`<details style="margin-top:8px"><summary class="hint">Last upload received ${esc(u.at)} · ${u.epcs} tag(s) found${u.epcs?'':' — check the reader\'s JSON format'}</summary><pre class="code" style="white-space:pre-wrap;max-height:160px;overflow:auto">${esc(u.content_type)}\n${esc(u.raw)}</pre></details>`:'<p class="hint" style="margin:8px 0 0">Nothing received from this reader since the server started.</p>'}
+</div>`}).join('')||'<p class="hint">No doors yet. Add one above (e.g. "Main door") to get the address for the reader.</p>';
  }catch(e){$('grList').innerHTML=`<p class="hint">${esc(e.message)}</p>`}
 }
+window.copyGateUrl=async id=>{
+ const g=(window._gates||[]).find(x=>x.id===id);if(!g)return;const url=gateUploadUrl(g);
+ try{await navigator.clipboard.writeText(url);alert('Copied:\n'+url)}catch{prompt('Copy this address:',url)}
+};
+window.newGateKey=async id=>{
+ if(!confirm('Make a new upload address for this door? The old address stops working, so you must enter the new one in the door reader.'))return;
+ try{await api(`/gate/readers/${id}/new-key`,'POST');loadGateReaders()}catch(e){alert(e.message)}
+};
 $('grAdd').onclick=async()=>{
  try{await api('/gate/readers','POST',{name:$('grName').value,cooldown_seconds:$('grCooldown').value});$('grName').value='';loadGateReaders()}catch(e){alert(e.message)}
 };
@@ -213,98 +222,6 @@ window.toggleGate=async id=>{
 };
 window.deleteGate=async id=>{if(!confirm('Delete this door? Its past events stay in the history.'))return;try{await api('/gate/readers/'+id,'DELETE');loadGateReaders()}catch(e){alert(e.message)}};
 
-// ----- door reader connection & monitoring (through the Reader Bridge, like the inventory app) -----
-let gateBridge=null,gateFormFilled=false,gateNoteMsg=null;
-// A message from the last action (connect failed, COM ports found…) stays on top for 10 s.
-function gateNote(html,bad=false){gateNoteMsg={html,bad,until:Date.now()+10000};setStatus('gcState',html,bad)}
-const isCom=a=>/^COM\d+$/i.test(String(a||'').trim());
-function gateAddrMode(){
- const com=$('gcType').value==='com';
- $('gcAddrLabel').textContent=com?'COM port':'Reader IP address';
- $('gcAddress').placeholder=com?'e.g. COM3':'e.g. 192.168.1.100';
- $('gcDetect').classList.toggle('hidden',!com);
-}
-$('gcType').onchange=()=>{$('gcAddress').value='';gateAddrMode();if($('gcType').value==='com')detectPorts()};
-async function detectPorts(){
- try{const r=await bridge.call('/gate/ports');
-  $('gcPorts').innerHTML=r.ports.map(p=>`<option value="${p}">`).join('');
-  if(r.ports.length&&!isCom($('gcAddress').value))$('gcAddress').value=r.ports[0];
-  gateNote(r.ports.length?`COM ports on this PC: ${r.ports.join(', ')}`:'No COM ports detected. Check the cable / USB-serial driver, or type the port.',!r.ports.length);
- }catch(e){gateNote(esc(e.message),true)}
-}
-$('gcDetect').onclick=detectPorts;
-function alarmSettings(){
- return {buzzer_on:$('gaBuzzer').checked,buzzer_gpo:+$('gaBuzzerGpo').value,light_on:$('gaLight').checked,light_gpo:+$('gaLightGpo').value,pulse_ms:+$('gaPulse').value};
-}
-function fillGateForm(g){
- if(gateFormFilled)return;gateFormFilled=true;
- if(g.address){$('gcType').value=isCom(g.address)?'com':'ip';$('gcAddress').value=g.address}
- $('gcAntennas').value=String(g.antennas||1);
- const pw=[...$('gcPower').options].map(o=>+o.value).reduce((b,v)=>Math.abs(v-g.power)<Math.abs(b-g.power)?v:b,30);$('gcPower').value=String(pw);
- $('gaBuzzer').checked=g.buzzer_on;$('gaBuzzerGpo').value=String(g.buzzer_gpo);
- $('gaLight').checked=g.light_on;$('gaLightGpo').value=String(g.light_gpo);
- $('gaPulse').value=[...$('gaPulse').options].some(o=>+o.value===g.pulse_ms)?String(g.pulse_ms):'700';
- if(g.door_key&&[...$('gcDoor').options].some(o=>o.value===g.door_key))$('gcDoor').value=g.door_key;
- gateAddrMode();
-}
-function showGateState(g){
- gateBridge=g;fillGateForm(g);
- const connected=g.connected;
- ['gcType','gcAddress','gcAntennas','gcPower','gcDetect'].forEach(id=>$(id).disabled=connected||g.monitoring);
- $('gcDoor').disabled=g.monitoring;
- $('gcConnect').disabled=connected;$('gcDisconnect').disabled=!connected&&!g.reconnecting;$('gcTest').disabled=!connected;
- $('gmStart').disabled=!connected||g.monitoring;$('gmStop').disabled=!g.monitoring;
- let text,bad=false;
- if(g.monitoring&&connected&&g.reading)text=`<b>Monitoring</b> ${esc(g.door_name||'the door')} on ${esc(g.address)} since ${esc(g.started_at)}. Items still in stock sound the ${[g.buzzer_on?'buzzer':'',g.light_on?'light':''].filter(Boolean).join(' and ')||'website alarm only'}.`;
- else if(g.monitoring){text=`<b>Monitoring is on, but the reader at ${esc(g.address)} is not responding — reconnecting every 5 s.</b>`;bad=true}
- else if(connected)text=`Connected to ${esc(g.address)}. Press <b>Start monitoring</b>.`;
- else if(g.reconnecting){text=`Reconnecting to ${esc(g.address)}…`;bad=true}
- else text='Not connected. Enter the reader\'s IP address or COM port and press Connect.';
- if(g.last_error)text+=`<br><small>${esc(g.last_error)}</small>`;
- if(g.last_alarm)text+=`<br><small>Last alarm: ${esc(g.last_alarm)}</small>`;
- if(gateNoteMsg&&Date.now()<gateNoteMsg.until)setStatus('gcState',gateNoteMsg.html+`<br><small>${text}</small>`,gateNoteMsg.bad);
- else setStatus('gcState',text,bad);
- $('gtReads').textContent=g.reads;$('gtChecked').textContent=g.checked;$('gtAlerts').textContent=g.alerts;$('gtSold').textContent=g.sold;$('gtUnknown').textContent=g.unknown;
-}
-async function bridgeGateStatus(){
- try{showGateState(await bridge.call('/gate/status'))}
- catch(e){
-  gateBridge=null;
-  ['gcConnect','gcDisconnect','gcTest','gmStart','gmStop'].forEach(id=>$(id).disabled=true);
-  setStatus('gcState',esc(e.message),true);
- }
-}
-async function gateAction(btn,fn){
- const label=btn.textContent;btn.disabled=true;btn.textContent='Please wait…';
- try{const r=await fn();if(r&&r.address!==undefined){gateNoteMsg=null;showGateState(r)}return r}
- catch(e){gateNote(esc(e.message),true);return null}
- finally{btn.textContent=label;bridgeGateStatus()}
-}
-$('gcConnect').onclick=()=>{
- const address=$('gcAddress').value.trim();
- if(!address){gateNote($('gcType').value==='com'?'Enter or detect the COM port.':'Enter the door reader\'s IP address.',true);return}
- gateNote(`Connecting to ${esc(address)}…`);
- gateAction($('gcConnect'),()=>bridge.call('/gate/connect','POST',{address,antennas:+$('gcAntennas').value,power:+$('gcPower').value}));
-};
-$('gcDisconnect').onclick=()=>{
- if(gateBridge&&gateBridge.monitoring&&!confirm('Disconnect the door reader? The door will not be watched until you connect again.'))return;
- gateAction($('gcDisconnect'),()=>bridge.call('/gate/disconnect','POST'));
-};
-$('gcTest').onclick=()=>gateAction($('gcTest'),async()=>{const r=await bridge.call('/gate/test-alarm','POST',alarmSettings());gateNote(`Test alarm sent: ${esc(r.pulsed)}.`);return null});
-$('gmStart').onclick=()=>gateAction($('gmStart'),async()=>{
- let key=$('gcDoor').value,name=$('gcDoor').selectedOptions[0]?.textContent||'';
- if(!key){const d=await api('/gate/readers','POST',{name:'Main door',cooldown_seconds:10});key=d.reader_key;name=d.name;await loadGateReaders();$('gcDoor').value=key}
- return bridge.call('/gate/start','POST',{door_key:key,door_name:name,...alarmSettings()});
-});
-$('gmStop').onclick=()=>{
- if(!confirm('Stop monitoring the door? Items leaving will not raise an alarm.'))return;
- gateAction($('gmStop'),()=>bridge.call('/gate/stop','POST'));
-};
-['gaBuzzer','gaBuzzerGpo','gaLight','gaLightGpo','gaPulse'].forEach(id=>$(id).onchange=()=>{
- if(gateBridge)bridge.call('/gate/settings','POST',alarmSettings()).then(showGateState).catch(e=>gateNote(esc(e.message),true));
-});
-gateAddrMode();
-setInterval(()=>{if(!$('gate').classList.contains('hidden'))bridgeGateStatus()},2000);
 
 // ---------- Workers & Devices ----------
 async function loadUsers(){
@@ -340,7 +257,7 @@ $('bridgeTest').onclick=async()=>{try{$('bridgeInfo').textContent='Tag read: '+a
 window.onTabShown=name=>{
  if(name==='reports')loadReports();
  if(name==='freetag'){loadRewrites();checkBridgePill()}
- if(name==='gate'){refreshGateEvents();loadGateReaders();bridgeGateStatus()}
+ if(name==='gate'){refreshGateEvents();loadGateReaders()}
  if(name==='users'){loadUsers();loadMobileInfo();showBridgeInfo()}
 };
 checkBridgePill();setInterval(checkBridgePill,20000);

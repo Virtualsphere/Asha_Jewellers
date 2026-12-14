@@ -15,7 +15,6 @@ final class Config {
 	final int port;
 	final String bindHost;
 	final List<String> allowedOrigins;
-	final String serverUrl;
 	final int usbPower;
 
 
@@ -24,7 +23,6 @@ final class Config {
 		bindHost = p.getProperty("bridge.bindHost", "127.0.0.1").trim();
 		allowedOrigins = Arrays.stream(p.getProperty("bridge.allowedOrigins", "http://localhost:3000,http://127.0.0.1:3000").split(","))
 				.map(String::trim).filter(s -> !s.isEmpty()).map(s -> s.replaceAll("/+$", "")).toList();
-		serverUrl = p.getProperty("server.url", "http://localhost:3000").trim().replaceAll("/+$", "");
 		usbPower = intOf(p, "usb.power", 5);
 	}
 
