@@ -61,7 +61,8 @@ Price = gold value (24K rate × purity factor ÷ 10 × weight) + making (% of go
    or plain text. If it reports 0 tags, change the reader's tag JSON format.
 
 The website then logs each tag: **ALERT — NOT SOLD** (still in stock: banner and siren on the website),
-**SOLD — TAG NOT REMOVED** (the buzzer was a false alarm), or **UNKNOWN TAG**. The reader's buzzer works even when
+**SOLD — TAG NOT REMOVED** (the buzzer was a false alarm), or **UNKNOWN TAG** (not in the stock list). Unknown
+tags are not logged or shown unless the admin ticks **Show unknown tags** on the Security Gate tab. The reader's buzzer works even when
 the website or internet is down; only the log and website alarm need the server. *Simulate tag* on each door
 sends a test tag without the reader. *New address* changes the door key if the old address has leaked.
 

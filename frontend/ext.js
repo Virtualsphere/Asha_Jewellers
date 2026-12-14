@@ -213,6 +213,18 @@ async function refreshGateEvents(){
   $('gateRows').innerHTML=r.events.map(e=>{const [t,c]=GATE_PILL[e.result];return `<tr class="${e.result==='ALERT'&&!e.acknowledged_at?'alert':''}"><td>${esc(e.created_at)}</td><td>${esc(e.reader_name||'—')}</td><td><span class="pill ${c}">${t}</span></td><td>${esc(e.epc)}</td><td>${esc(e.item_code||'—')}${e.category?' · '+esc(e.category):''}</td><td>${e.weight_g==null?'—':g3(e.weight_g)}</td><td>${e.acknowledged_at?esc(e.acknowledged_at)+' · '+esc(e.acknowledged_by||''):'—'}</td><td>${e.result==='ALERT'&&!e.acknowledged_at?`<button class="small" onclick="ackGate(${e.id})">Acknowledge</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="8">No door events yet.</td></tr>';
  }catch(e){setStatus('gateState',esc(e.message),true)}
 }
+// Unknown tags: hidden (and not logged) unless the admin ticks "Show unknown tags".
+function showUnknownUi(on){
+ $('gateShowUnknown').checked=on;
+ const opt=$('gateFilter').querySelector('option[value="UNKNOWN"]');opt.hidden=!on;
+ if(!on&&$('gateFilter').value==='UNKNOWN')$('gateFilter').value='';
+}
+async function loadGateSettings(){try{showUnknownUi((await api('/gate/settings')).show_unknown)}catch{}}
+$('gateShowUnknown').onchange=async()=>{
+ const on=$('gateShowUnknown').checked;
+ try{showUnknownUi((await api('/gate/settings','PUT',{show_unknown:on})).show_unknown);refreshGateEvents()}
+ catch(e){alert(e.message);showUnknownUi(!on)}
+};
 $('gateFilter').onchange=refreshGateEvents;$('gateRefresh').onclick=()=>{refreshGateEvents();loadGateReaders()};
 $('gateFrom').value=today();$('gateTo').value=today();
 $('gateExcel').onclick=()=>{location.href=`/api/gate/events/excel?from=${$('gateFrom').value}&to=${$('gateTo').value}`};
@@ -249,7 +261,7 @@ window.simulateGate=async id=>{
  const epc=prompt('EPC to send as if the door reader saw it (try an IN STOCK item to hear the alarm):','');
  if(!epc)return;
  try{const r=await fetch(`/api/gate/${g.reader_key}/upload`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({epcs:[epc]})}).then(x=>x.json());
-  alert(r.error||`Result: ${r.results.map(x=>x.result+(x.repeat?' (repeat, within cooldown)':'')).join(', ')}${r.alarm?' — ALARM':''}`);pollGate();refreshGateEvents();loadGateReaders();
+  alert(r.error||`Result: ${r.results.map(x=>x.result+(x.repeat?' (repeat, within cooldown)':'')+(x.logged===false?' (not logged — Show unknown tags is off)':'')).join(', ')}${r.alarm?' — ALARM':''}`);pollGate();refreshGateEvents();loadGateReaders();
  }catch(e){alert(e.message)}
 };
 window.toggleGate=async id=>{
@@ -292,7 +304,7 @@ $('bridgeTest').onclick=async()=>{usbAuto.paused++;try{$('bridgeInfo').textConte
 window.onTabShown=name=>{
  if(name==='reports')loadReports();
  if(name==='freetag')loadRewrites();
- if(name==='gate'){refreshGateEvents();loadGateReaders()}
+ if(name==='gate'){loadGateSettings().then(refreshGateEvents);loadGateReaders()}
  if(name==='users'){loadUsers();loadMobileInfo();showBridgeInfo()}
 };
 setInterval(()=>{if(!$('users').classList.contains('hidden'))checkUsbStatus()},5000);

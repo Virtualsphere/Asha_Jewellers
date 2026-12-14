@@ -3,7 +3,7 @@
 // No PC or Reader Bridge is involved. Each tag is logged against the stock list:
 //   ALERT   - the item is still IN STOCK: it is leaving without being sold (website banner + siren);
 //   SOLD    - the item was sold but its tag was not removed (the buzzer was a false alarm);
-//   UNKNOWN - not a tag of ours.
+//   UNKNOWN - not a tag of ours. Logged and shown only when the admin switches on "Show unknown tags".
 const crypto=require('crypto');
 const express=require('express');
 const db=require('./db');
@@ -34,6 +34,12 @@ function extractEpcs(body){
  return [...out];
 }
 
+// Unknown tags are off by default: a door also sees tags that are not shop stock.
+async function showUnknown(){
+ const [r]=await db.query("SELECT setting_value FROM app_settings WHERE setting_key='gate_show_unknown'");
+ return r.length>0&&r[0].setting_value==='1';
+}
+
 async function processEpcs(reader,epcs){
  const now=Date.now(),cooldown=Math.max(0,num(reader.cooldown_seconds,10))*1000;
  await db.query('UPDATE gate_readers SET last_seen_at=? WHERE id=?',[localDateTime(),reader.id]);
@@ -47,11 +53,12 @@ async function processEpcs(reader,epcs){
  if(fresh.length){
   const [items]=await db.query("SELECT id,epc,item_code,category,purity,weight_g,status FROM items WHERE epc IN (?) ORDER BY status='IN_STOCK' DESC,id DESC",[fresh]);
   const byEpc=new Map();for(const x of items){const k=normEpc(x.epc);if(!byEpc.has(k))byEpc.set(k,x)}
-  const at=localDateTime();
+  const at=localDateTime(),logUnknown=await showUnknown();
   for(const epc of fresh){
    const x=byEpc.get(epc);
    const result=!x?'UNKNOWN':x.status==='IN_STOCK'?'ALERT':'SOLD';
    recent.set(`${reader.id}|${epc}`,{at:now,result});
+   if(!x&&!logUnknown){results.push({epc,result,logged:false});continue}
    const [ins]=await db.query('INSERT INTO gate_events(reader_id,epc,result,item_id,item_code,category,purity,weight_g,created_at) VALUES(?,?,?,?,?,?,?,?,?)',
     [reader.id,epc,result,x?.id??null,x?.item_code??null,x?.category??null,x?.purity??null,x?.weight_g??null,at]);
    if(result==='ALERT'){alarm=true;console.warn(`[GATE ALERT] ${reader.name}: in-stock item ${x.item_code} (${epc}) passed the door`)}
@@ -109,9 +116,18 @@ function mountGate(app){
   if(!u.affectedRows)throw httpError(404,'Reader not found');lastUpload.delete(Number(q.params.id));s.json({ok:true});
  }));
 
+ // ----- website: gate settings -----
+ app.get('/api/gate/settings',route(async(q,s)=>s.json({show_unknown:await showUnknown()})));
+ app.put('/api/gate/settings',route(async(q,s)=>{
+  const on=q.body.show_unknown===true||q.body.show_unknown===1||q.body.show_unknown==='1';
+  await db.query("INSERT INTO app_settings VALUES('gate_show_unknown',?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)",[on?'1':'0']);
+  s.json({show_unknown:on});
+ }));
+
  // ----- website: events & alerts -----
  app.get('/api/gate/events',route(async(q,s)=>{
   const where=[],args=[];
+  if(!await showUnknown())where.push("e.result<>'UNKNOWN'");
   if(has(q.query.after_id)){where.push('e.id>?');args.push(num(q.query.after_id))}
   if(has(q.query.result)){where.push('e.result=?');args.push(clean(q.query.result).toUpperCase())}
   if(q.query.open==='1'){where.push("e.result='ALERT' AND e.acknowledged_at IS NULL")}
@@ -130,7 +146,8 @@ function mountGate(app){
  }));
  app.get('/api/gate/events/excel',route(async(q,s)=>{
   const from=clean(q.query.from)||'2000-01-01',to=clean(q.query.to)||'2999-12-31';
-  const [r]=await db.query("SELECT e.*,g.name AS reader_name FROM gate_events e LEFT JOIN gate_readers g ON g.id=e.reader_id WHERE e.created_at BETWEEN ? AND ? ORDER BY e.id DESC LIMIT 100000",[from+' 00:00:00',to+' 23:59:59']);
+  const hide=await showUnknown()?'':" AND e.result<>'UNKNOWN'";
+  const [r]=await db.query(`SELECT e.*,g.name AS reader_name FROM gate_events e LEFT JOIN gate_readers g ON g.id=e.reader_id WHERE e.created_at BETWEEN ? AND ?${hide} ORDER BY e.id DESC LIMIT 100000`,[from+' 00:00:00',to+' 23:59:59']);
   const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Door events',{views:[{state:'frozen',ySplit:1}]});
   ws.columns=[{header:'Time',key:'created_at',width:20},{header:'Reader',key:'reader_name',width:16},{header:'Result',key:'result',width:12},{header:'RFID EPC',key:'epc',width:30},
    {header:'Item Code',key:'item_code',width:16},{header:'Category',key:'category',width:14},{header:'Purity',key:'purity',width:9},{header:'Weight (g)',key:'weight_g',width:11},
