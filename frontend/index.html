@@ -52,7 +52,7 @@ a.btn{text-decoration:none;display:inline-block}.btn.small{padding:6px 9px;font-
 <button class="gold" type="submit" id="loginBtn">Sign in</button><div id="loginMsg" class="status error hidden"></div></form></div>
 <header><div><h1>ASHA JEWELLERS</h1><small>RFID Jewellery Inventory & Stock Audit</small></div><span><span id="dbState" class="pill">Connecting to MySQL…</span> <span id="whoAmI" class="pill hidden"></span> <button class="secondary small" id="logoutBtn" type="button">Sign out</button></span></header>
 <div class="wrap">
-<div id="gateBanner" class="alarm hidden"><div><b>⚠ SECURITY ALERT — unsold item at the door</b><div id="gateBannerText"></div></div><div class="actions" style="margin:0"><button id="gateBannerView">View</button><button id="gateBannerAck">Acknowledge all</button></div></div>
+<div id="gateBanner" class="alarm hidden"><div><b>⚠ SECURITY ALERT — unsold item at the door</b><div id="gateBannerText"></div></div><div class="actions" style="margin:0"><button id="gateBannerView">View</button><button id="gateBannerMute" class="hidden">Turn sound off</button><button id="gateBannerAck">Acknowledge all</button></div></div>
 <div class="tabs">
 <button class="tab active" data-tab="dashboard">Dashboard</button>
 <button class="tab secondary" data-tab="add">Add / Edit Stock</button>
@@ -220,8 +220,8 @@ Import CSV expects columns: epc,code,category,purity,weight,making,pcs,remarks (
 <li><b>SOLD — TAG NOT REMOVED</b>: the item was sold but its tag was left on. The buzzer was a false alarm; remove tags at the time of sale.</li>
 <li><b>UNKNOWN TAG</b>: a tag that is not in the stock list. These are hidden and not logged unless <b>Show unknown tags</b> is ticked below.</li>
 </ul>
-<div class="grid" style="margin-top:12px"><div style="align-self:end"><button class="secondary" id="gateSound">Enable alarm sound</button></div><div style="align-self:end"><label class="chk"><input type="checkbox" id="gateShowUnknown"> Show unknown tags</label></div></div>
-<p class="hint">"Alarm sound" is this website's own siren for ALERTs (keep the page open in a browser tab).</p>
+<div class="grid" style="margin-top:12px"><div style="align-self:end"><button class="secondary" id="gateSound">Turn alarm sound on</button> <button class="danger hidden" id="gateSoundOff">Turn alarm sound off</button></div><div style="align-self:end"><label class="chk"><input type="checkbox" id="gateShowUnknown"> Show unknown tags</label></div></div>
+<p class="hint">"Alarm sound" is this website's own siren for ALERTs (keep the page open in a browser tab). When it is turned off it stays off on this computer until you turn it on again; the red banner and the door reader's buzzer still work.</p>
 </div>
 <div class="panel"><h2>Door log</h2>
 <div class="actions" style="margin-top:0"><button class="secondary" id="gateAckAll">Acknowledge all alerts</button><button class="secondary" id="gateRefresh">Refresh</button></div>

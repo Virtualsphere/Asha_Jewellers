@@ -173,15 +173,26 @@ function siren(){
   o.connect(g).connect(audioCtx.destination);o.start(t0+i*0.25);o.stop(t0+i*0.25+0.24);
  }
 }
+// The website siren stays on or off (per browser) until someone changes it.
+function soundUi(){
+ $('gateSound').textContent=soundOn?(audioCtx?'Alarm sound ON (click to test)':'Alarm sound ON (click anywhere once to arm)'):'Turn alarm sound on';
+ $('gateSoundOff').classList.toggle('hidden',!soundOn);
+ $('gateBannerMute').classList.toggle('hidden',!soundOn);
+}
 function enableSound(){
  audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
- audioCtx.resume();soundOn=true;localStorage.setItem('asha_gate_sound','1');
- $('gateSound').textContent='Alarm sound ON (click to test)';
+ audioCtx.resume();soundOn=true;localStorage.setItem('asha_gate_sound','1');soundUi();
+}
+function disableSound(){
+ soundOn=false;localStorage.setItem('asha_gate_sound','0');
+ if(audioCtx)audioCtx.suspend(); // also cuts a siren that is playing now
+ soundUi();
 }
 $('gateSound').onclick=()=>{if(soundOn&&audioCtx){siren();return}enableSound();siren()};
+$('gateSoundOff').onclick=$('gateBannerMute').onclick=disableSound;
 // Browsers only allow sound after a click on the page: re-arm it on the first click.
 document.addEventListener('click',()=>{if(soundOn&&!audioCtx)enableSound()},{once:true});
-if(soundOn)$('gateSound').textContent='Alarm sound ON (click anywhere once to arm)';
+soundUi();
 
 async function pollGate(){
  try{
