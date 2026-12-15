@@ -16,7 +16,8 @@ setInterval(()=>{const cut=Date.now()-10*60000;for(const [k,v] of recent)if(v.at
 
 // The reader's JSON layout is configurable (Tag JSON Format), so EPCs are found by key name
 // anywhere in the body: epc / EPC / epcId / epc_id / epcs / tagId ... Plain-text bodies are searched too.
-const EPC_KEY=/^(epc|epcs|epcid|epc_id|epcstr|epc_str|epchex|tagid|tag_id)$/i;
+// The UDM9R "new format" sends {"event_type":"tag_read","event_data":[{"ep":"<EPC>","at":1,"rc":11,...}]}.
+const EPC_KEY=/^(ep|epc|epcs|epcid|epc_id|epcstr|epc_str|epchex|tagid|tag_id)$/i;
 function extractEpcs(body){
  const out=new Set();
  const add=v=>{const e=normEpc(v);if(/^[0-9A-F]{4,124}$/.test(e))out.add(e)};
