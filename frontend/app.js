@@ -84,12 +84,11 @@ function render(){
  const counts={};inStock.forEach(x=>{const c=x.category||'Other';counts[c]=(counts[c]||0)+1});
  $('overview').innerHTML=Object.keys(counts).length?Object.entries(counts).map(([k,v])=>`<span class="pill">${esc(k)}: ${v}</span>`).join(' '):'No inventory in stock. Add items or import a CSV backup.';
 
- // Stock comes from items; sold figures come from sale records (a reused tag keeps its old sales).
- const cats={},cat=c=>cats[c]??={sold:0,soldPcs:0,soldWt:0,stock:0,stockPcs:0,stockWt:0};
+ // The dashboard shows stock in hand only; sales are on the Sales and Reports pages.
+ const cats={},cat=c=>cats[c]??={stock:0,stockPcs:0,stockWt:0};
  inStock.forEach(x=>{const z=cat(x.category||'Other');z.stock++;z.stockPcs+=+x.pcs||1;z.stockWt+=+x.weight_g||0});
- sales.forEach(s=>{const z=cat(s.category||'Other');z.sold++;z.soldPcs+=+s.pcs||1;z.soldWt+=+s.weight_g||0});
- $('categorySummary').innerHTML=Object.entries(cats).map(([c,z])=>`<tr><td>${esc(c)}</td><td>${z.sold+z.stock}</td><td>${z.soldPcs+z.stockPcs}</td><td>${z.sold}</td><td>${z.soldPcs}</td><td>${z.stock}</td><td>${z.stockPcs}</td><td>${g3(z.soldWt+z.stockWt)}</td><td>${g3(z.soldWt)}</td><td>${g3(z.stockWt)}</td></tr>`).join('')||'<tr><td colspan="10">No data yet</td></tr>';
- $('recent').innerHTML=items.slice(0,8).map(x=>`<tr><td>${esc(x.epc)}</td><td>${esc(x.item_code)}</td><td>${esc(x.category)}</td><td>${esc(x.purity)}</td><td>${g3(x.weight_g)}</td><td>${esc(makingText(x))}</td><td>${statusText(x)}</td></tr>`).join('')||'<tr><td colspan="7">No items yet</td></tr>';
+ $('categorySummary').innerHTML=Object.entries(cats).map(([c,z])=>`<tr><td>${esc(c)}</td><td>${z.stock}</td><td>${z.stockPcs}</td><td>${g3(z.stockWt)}</td></tr>`).join('')||'<tr><td colspan="4">No items in stock</td></tr>';
+ $('recent').innerHTML=inStock.slice(0,8).map(x=>`<tr><td>${esc(x.epc)}</td><td>${esc(x.item_code)}</td><td>${esc(x.category)}</td><td>${esc(x.purity)}</td><td>${g3(x.weight_g)}</td><td>${esc(makingText(x))}</td></tr>`).join('')||'<tr><td colspan="6">No items in stock</td></tr>';
 
  renderStock();renderAudit();renderSales();
  const soldTotal=sales.reduce((a,s)=>a+(+s.total_amount||0),0);
